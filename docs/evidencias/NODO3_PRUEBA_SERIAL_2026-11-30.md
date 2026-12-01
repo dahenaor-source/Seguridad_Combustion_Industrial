@@ -82,4 +82,4 @@ Los anuncios por canales 13 y 14 **no prueban cambio del canal operativo de la m
 
 **Foto de montaje ya disponible**: [N3_montaje_USB_previo_2026-11-30.webp](fotos/N3_montaje_USB_previo_2026-11-30.webp). Esta foto ilustra el hardware y el USB, **no** la secuencia serial de falla.
 
-Las fotos nuevas de tres nodos, pruebas y alarmas suministradas en el chat se deben guardar en `docs/evidencias/fotos/` y enlazar desde [INDICE_FOTOGRAFIAS.md](INDICE_FOTOGRAFIAS.md). Las nueve imágenes de ese mensaje no se suministraron como archivos copiables a esta carpeta; **no se inventan ni reutilizan enlaces inexistentes**.
+Las fotos nuevas de tres nodos, pruebas y alarmas suministradas en el chat se deben guardar en `docs/evidencias/fotos/` y enlazar desde [INDICE_FOTOGRAFIAS.md](README.md). Las nueve imágenes de ese mensaje no se suministraron como archivos copiables a esta carpeta; **no se inventan ni reutilizan enlaces inexistentes**.

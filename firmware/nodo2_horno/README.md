@@ -93,7 +93,7 @@ Revisar [guía GNU/Linux](../../docs/GUIA_COMPILACION.md); identificar el puerto
 
 ## 9. Seguridad y documentación
 
-No generar CO ni humo peligroso para mostrar el prototipo, no utilizar extractores convencionales ante posible fuga de combustible, y no considerar MQ-7 como sensor de concentración certificada. Validar corriente y lógica del relé. Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [fotos](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).
+No generar CO ni humo peligroso para mostrar el prototipo, no utilizar extractores convencionales ante posible fuga de combustible, y no considerar MQ-7 como sensor de concentración certificada. Validar corriente y lógica del relé. Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [fotos](../../docs/evidencias/README.md).
 
 ## 10. Evidencia fotográfica del Nodo 2
 
@@ -111,4 +111,4 @@ No generar CO ni humo peligroso para mostrar el prototipo, no utilizar extractor
 
 *F-05. Vista lateral de la baquelita y el extractor. Las aspas inmóviles en una fotografía no confirman encendido, velocidad ni respuesta a umbrales.*
 
-**Pendiente:** evidencia de monitor serial del Nodo 2, medición de temperatura BMP180, comando/estado del relé y ensayo funcional con tiempo registrado. Ver [índice](../../docs/evidencias/INDICE_FOTOGRAFIAS.md) y [matriz](../../docs/MATRIZ_DE_VERIFICACION.md).
+**Pendiente:** evidencia de monitor serial del Nodo 2, medición de temperatura BMP180, comando/estado del relé y ensayo funcional con tiempo registrado. Ver [índice](../../docs/evidencias/README.md) y [matriz](../../docs/MATRIZ_DE_VERIFICACION.md).

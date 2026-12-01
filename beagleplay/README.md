@@ -1,4 +1,17 @@
-# Hoja de integración de BeaglePlay — a completar por responsables I1/I2
+# BeaglePlay — Unidad central Linux embebido
+
+**Estado: implementación, integración y pruebas a incorporar por los responsables.**
+La central prevista utiliza Debian/Linux, comunicación con ESP32-C6 mediante OTBR/Thread y CoAP/CBOR, interfaz web para operadores no expertos, bring-up, factory reset, cinco indicadores e instrumentación de recursos. La documentación no equivale a código ni a pruebas ejecutadas.
+
+- [Arquitectura del sistema](../docs/ARQUITECTURA.md)
+- [Requerimientos](../docs/REQUERIMIENTOS.md)
+- [Matriz de pruebas y verificadores](../docs/MATRIZ_DE_VERIFICACION.md)
+- [Manual de bring-up y factory reset](../docs/MANUAL_USUARIO.md)
+- [Roles y aportes](../docs/ROLES_Y_APORTES.md)
+- [Volver al índice general](../README.md)
+
+## Integración y evidencia por adjuntar
+
 
 **Estado 30/11/2026: PENDIENTE.** Este archivo facilita añadir el trabajo de los compañeros **sin declarar una implementación inexistente**.
 

@@ -106,7 +106,7 @@ En GNU/Linux usar el entorno ESP-IDF configurado y el puerto real `/dev/ttyUSB*`
 
 Prototipo docente **sin certificación**; no instalar válvula real ni liberar gas combustible en la demostración. Evitar GPIO sobre 3,3V; usar protección y medición de corriente de cargas; revisar disipación del L7805ACV. El LED rojo **no permanece encendido si se pierde alimentación**, por lo que no representa por sí mismo un diseño industrial fail-safe.
 
-Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [evidencias fotográficas](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).
+Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [evidencias fotográficas](../../docs/evidencias/README.md).
 
 ## 10. Evidencia fotográfica del Nodo 1
 
@@ -120,4 +120,4 @@ Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUE
 
 *F-02. Vista superior de la distribución de componentes y simulación de válvula por dos LEDs. La identificación exacta MQ-4/MQ-6 debe confirmarse leyendo la referencia del sensor; esta imagen no permite certificarla.*
 
-**Evidencia complementaria:** [mediciones eléctricas parciales del Nodo 1](../../docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md). Las fotos no sustituyen mediciones de voltaje, aislamiento, corriente ni validación del relé energizado. Ver [índice completo](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).
+**Evidencia complementaria:** [mediciones eléctricas parciales del Nodo 1](../../docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md). Las fotos no sustituyen mediciones de voltaje, aislamiento, corriente ni validación del relé energizado. Ver [índice completo](../../docs/evidencias/README.md).
