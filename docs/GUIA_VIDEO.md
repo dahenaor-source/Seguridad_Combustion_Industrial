@@ -35,3 +35,7 @@
 - Guardar video en repositorio **si el peso lo permite**, o enlace externo verificado en este archivo. Agregar fecha, duración, responsables y commit ensayado.
 
 **Video final:** [PENDIENTE DE URL/ARCHIVO]. **Responsable de grabación:** [Nombre]. **Verificador:** [Otro nombre].
+
+## Anexo visual disponible (30/11/2026)
+
+Existe [V-01, video preliminar del Nodo 3](evidencias/video/N3_demostracion_serie_y_baliza_2026-11-30.mp4), de alrededor de 22 segundos, con planos de la placa y monitor serial. Puede usarse como **material de apoyo** al editar el video final. No demuestra de forma independiente la comunicación con BeaglePlay, el bring-up/reset ni todos los ensayos de la matriz. Las fotografías clasificadas están en el [índice de evidencias visuales](evidencias/INDICE_FOTOGRAFIAS.md).

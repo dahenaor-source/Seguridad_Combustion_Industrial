@@ -70,7 +70,7 @@ Alarma = condición local (índice de CO alto o ADC inválido) **O** comando rem
 
 ![Foto disponible de Nodo 3 conectado por USB](../../docs/evidencias/fotos/N3_montaje_USB_previo_2026-11-30.webp)
 
-*Fotografía de montaje de una sesión previa; no sustituye el video de disparo de alarma. Las fotos nuevas del usuario se deben colocar con los nombres sugeridos en el [índice fotográfico](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).*
+*Fotografía de montaje de una sesión previa; no sustituye el video de disparo de alarma. Las fotos recibidas el 30/11/2026 ahora están clasificadas y vinculadas en la sección 10 y en el [índice fotográfico](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).*
 
 ## 7. Pruebas y criterios pendientes
 
@@ -106,3 +106,13 @@ En GNU/Linux identificar el puerto por `/dev/serial/by-id/` o `dmesg`. Consultar
 ## 9. Seguridad y documentos relacionados
 
 No manipular físicamente sensor ni alimentaciones con el circuito energizado. Los sensores MOX no sustituyen detectores certificados; las balizas de la maqueta no sustituyen sistemas de evacuación reales. Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [uso IA](../../docs/USO_IA.md), [fotos](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).
+
+## 10. Evidencia fotográfica y video del Nodo 3
+
+**F-06. Montaje actual del Nodo 3 (30/11/2026):** el LED es **convencional transparente**, no el LED estrella que se consideró inicialmente. Se observan ESP32-C6, MQ-7, buzzer, regulador y cableado sobre baquelita.
+
+![F-06. Nodo 3: sensor, buzzer y LED convencional](../../docs/evidencias/fotos/nodo3/N3_detalle_placa_mq7_buzzer_led_2026-11-30.jpeg)
+
+**V-01. Video corto de demostración y monitor serial (30/11/2026):** [ver el archivo MP4](../../docs/evidencias/video/N3_demostracion_serie_y_baliza_2026-11-30.mp4). Se distinguen el Nodo 3 conectado por USB y segmentos de consola; es una evidencia audiovisual complementaria a los [registros seriales](../../docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md). La prueba de desconexión/reconexión del MQ-7 fue reportada por el equipo y apoyada por los mensajes seriales aportados. No equivale a una prueba de CO calibrado ni a integración con BeaglePlay.
+
+La [fotografía anterior F-00](../../docs/evidencias/fotos/N3_montaje_USB_previo_2026-11-30.webp) se conserva como evidencia histórica del montaje. El video V-01 **no es todavía el video final de entrega del sistema integrado**. Ver [índice general](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).

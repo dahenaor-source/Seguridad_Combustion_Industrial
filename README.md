@@ -69,6 +69,12 @@ La aprobación académica requiere mostrar comunicación SBC–microcontrolador,
 
 ## 7. Imágenes y autoría de los ensayos
 
-Se incluye [una fotografía previa verificable del montaje N3](docs/evidencias/fotos/N3_montaje_USB_previo_2026-11-30.webp) y un [índice para las fotografías recientes de los tres nodos](docs/evidencias/INDICE_FOTOGRAFIAS.md). Las nueve nuevas imágenes de la conversación deben guardarse como archivos independientes antes de referenciarlas por ruta GitHub. El paquete no finge contener imágenes no copiadas.
+Se incorporaron **nueve fotografías aportadas el 30/11/2026** y un **video corto del Nodo 3**. Se clasifican por nodo, se muestran directamente en sus README y se vinculan desde el [índice de evidencias fotográficas](docs/evidencias/INDICE_FOTOGRAFIAS.md). La fotografía histórica F-00 del Nodo 3 permanece sin alteraciones. Los archivos permiten demostrar la existencia física del prototipo, no validan por sí solos conexiones eléctricas, calibración, tiempos de respuesta ni enlace con BeaglePlay.
 
-Para la entrega académica, completar nombres y firmas de [roles/aportes](docs/ROLES_Y_APORTES.md) y de las pruebas en la [matriz](docs/MATRIZ_DE_VERIFICACION.md); esta actualización documental no modifica `.c` ni demuestra funciones aún pendientes de la central.
+![Montaje conjunto de las tres baquelitas](docs/evidencias/fotos/conjunto/CONJUNTO_vista_frontal_tres_nodos_2026-11-30.webp)
+
+*Figura F-08. Montaje conjunto de Nodos 1, 2 y 3 con ventilador de maqueta. Fotografía suministrada por el equipo; función de cada placa descrita en los README individuales.*
+
+**Ver por módulo:** [Nodo 1 — 2 fotos](firmware/nodo1_tren_gas/README.md#10-evidencia-fotográfica-del-nodo-1) · [Nodo 2 — 3 fotos](firmware/nodo2_horno/README.md#10-evidencia-fotográfica-del-nodo-2) · [Nodo 3 — foto y video](firmware/nodo3_pasillo/README.md#10-evidencia-fotográfica-y-video-del-nodo-3).
+
+Para la entrega académica, completar nombres y firmas de [roles/aportes](docs/ROLES_Y_APORTES.md) y de las pruebas en la [matriz](docs/MATRIZ_DE_VERIFICACION.md). La actualización de evidencias no modifica archivos `.c`, ni demuestra funcionalidades de la central aún pendientes.

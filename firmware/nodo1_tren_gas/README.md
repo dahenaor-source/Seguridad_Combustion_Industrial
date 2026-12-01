@@ -107,3 +107,17 @@ En GNU/Linux usar el entorno ESP-IDF configurado y el puerto real `/dev/ttyUSB*`
 Prototipo docente **sin certificación**; no instalar válvula real ni liberar gas combustible en la demostración. Evitar GPIO sobre 3,3V; usar protección y medición de corriente de cargas; revisar disipación del L7805ACV. El LED rojo **no permanece encendido si se pierde alimentación**, por lo que no representa por sí mismo un diseño industrial fail-safe.
 
 Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [evidencias fotográficas](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).
+
+## 10. Evidencia fotográfica del Nodo 1
+
+**Fotografías aportadas por el equipo el 30/11/2026.** Corresponden al montaje de ESP32-C6, sensor de gas, relé y dos pilotos indicadores. **No se observa ninguna electroválvula física**; la indicación de válvula abierta/cerrada se simula con LEDs.
+
+![F-01. Nodo 1: vista diagonal con sensor, relé y pilotos](../../docs/evidencias/fotos/nodo1/N1_detalle_lateral_rele_sensor_pilotos_2026-11-30.jpeg)
+
+*F-01. Vista diagonal del Nodo 1: baquelita, placa ESP32-C6, módulo de gas, relé y LEDs verde/rojo. No verifica estado eléctrico del relé ni mediciones del sensor.*
+
+![F-02. Nodo 1: vista superior del módulo](../../docs/evidencias/fotos/nodo1/N1_vista_superior_sensor_rele_leds_2026-11-30.webp)
+
+*F-02. Vista superior de la distribución de componentes y simulación de válvula por dos LEDs. La identificación exacta MQ-4/MQ-6 debe confirmarse leyendo la referencia del sensor; esta imagen no permite certificarla.*
+
+**Evidencia complementaria:** [mediciones eléctricas parciales del Nodo 1](../../docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md). Las fotos no sustituyen mediciones de voltaje, aislamiento, corriente ni validación del relé energizado. Ver [índice completo](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).

@@ -94,3 +94,21 @@ Revisar [guía GNU/Linux](../../docs/GUIA_COMPILACION.md); identificar el puerto
 ## 9. Seguridad y documentación
 
 No generar CO ni humo peligroso para mostrar el prototipo, no utilizar extractores convencionales ante posible fuga de combustible, y no considerar MQ-7 como sensor de concentración certificada. Validar corriente y lógica del relé. Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [fotos](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).
+
+## 10. Evidencia fotográfica del Nodo 2
+
+**Fotografías aportadas por el equipo el 30/11/2026.** Se observa el nodo de horno/chimenea con ESP32-C6, módulo de relé, sensor de gas, módulo ambiental y ventilador de maqueta. El firmware actual utiliza **BMP180 (GY-68)**; una fotografía del módulo no prueba que las lecturas I²C sean correctas.
+
+![F-03. Nodo 2: vista oblicua del conjunto y ventilador](../../docs/evidencias/fotos/nodo2/N2_vista_oblicua_sensores_ventilador_2026-11-30.jpeg)
+
+*F-03. Conjunto Nodo 2 con ventilador y módulo de relé: evidencia física de ensamblaje.*
+
+![F-04. Nodo 2: vista superior del cableado y sensores](../../docs/evidencias/fotos/nodo2/N2_vista_superior_montaje_ventilador_2026-11-30.jpeg)
+
+*F-04. Vista superior de conexiones y distribución de sensores y actuador.*
+
+![F-05. Nodo 2: vista lateral con ventilador](../../docs/evidencias/fotos/nodo2/N2_vista_lateral_conexion_ventilador_2026-11-30.jpeg)
+
+*F-05. Vista lateral de la baquelita y el extractor. Las aspas inmóviles en una fotografía no confirman encendido, velocidad ni respuesta a umbrales.*
+
+**Pendiente:** evidencia de monitor serial del Nodo 2, medición de temperatura BMP180, comando/estado del relé y ensayo funcional con tiempo registrado. Ver [índice](../../docs/evidencias/INDICE_FOTOGRAFIAS.md) y [matriz](../../docs/MATRIZ_DE_VERIFICACION.md).
