@@ -1,23 +1,89 @@
-# Matriz de Verificación — Seguridad de Combustión Industrial
+# Matriz de verificación — Seguridad de Combustión Industrial (TunnelSafe Mesh)
 
-Verificación cruzada entre los 3 integrantes (quien implementa un módulo no lo verifica):
+**Versión documental:** 30/11/2026. **Corte:** documentación del 01/12; **integración objetivo:** 04/12/2026. La presente tabla incorpora ensayos **reportados** y no sustituye la firma del verificador independiente.
 
-- **I1 — Arquitecto Linux Core:** demonio C++17, Bring-up, Factory Reset, instrumentación `/proc`.
-- **I2 — Ingeniero IoT y Seguridad:** firmware ESP32-C6 Thread, CoAP/CBOR, control diferenciado, fail-safe, criptografía.
-- **I3 — Interfaz, Hardware y QA:** servidor web, LEDs, ensamblaje FR-4, carcasas, pruebas y video.
+## 1. Convenciones y responsabilidades
 
----
+- **OBS-P**: resultado observado/referido con soporte en conversación, registro serial o medición, **pendiente de repetición cruzada**.
+- **PEND**: requisito, código o procedimiento descrito, pero **prueba de aceptación no ejecutada o no entregada**.
+- **APROB**: reservar exclusivamente para evidencia fechada y validación por un integrante distinto del implementador.
+- **N/A**: ensayo fuera del alcance real de la maqueta; conservar trazabilidad con alternativa simulada.
+- **I1**: Linux/BeaglePlay; **I2**: ESP32-C6 y protocolos; **I3**: hardware, interfaz y QA. Son **roles del repositorio, no nombres verificados**. Completar asignación real en [ROLES_Y_APORTES.md](ROLES_Y_APORTES.md).
 
-| ID | Req. | Tipo | Procedimiento | Criterio de aceptación | Impl. | Verif. |
-|----|------|------|---------------|------------------------|:-----:|:------:|
-| **PV-01** | RF-01, RNF-04 | Integración (Bring-up) | Arrancar sin `config.conf`; conectarse al AP, configurar Wi-Fi y zonas por web, reiniciar. | AP en < 20 s; tras guardar, se conecta al Wi-Fi local y comisiona la malla sin consola. | I1 | I3 |
-| **PV-02** | RF-02 | Integración (Factory Reset) | Mantener el botón USR 5 s. | LEDs parpadean 3×; borra `/etc/tunnelsafe/`, el RCP hace `ot factoryreset` y vuelve al modo AP. | I1 | I2 |
-| **PV-03** | RF-04, RF-05 | Unitaria (Firmware) | Validar CBOR de `/env/air` y actuadores; idempotencia ante 3 PUT CON duplicados. | Payload CBOR < 52 B; actuadores en estado estable (`2.04 Changed`) sin conmutaciones erráticas. | I2 | I1 |
-| **PV-04A** | RF-04, RF-05, RNF-02 | Integración (Fuga CH₄) | Liberar gas frío de encendedor (sin chispa) ~2 s sobre el Nodo 1 (MQ-6). | En < 2.0 s cierra la electroválvula (`/act/cutoff`), activa baliza (`/act/alarm`) y el extractor queda **apagado**. | I2 | I3 |
-| **PV-04B** | RF-04, RF-05, RNF-02 | Integración (Fuga CO) | Humo frío de incienso sobre el Nodo 2 (MQ-7). | En < 2.0 s enciende el extractor (`/act/extractor`) al 100% **sin** cerrar la válvula de gas; se apaga al disiparse. | I2 | I3 |
-| **PV-05** | RF-06 | Integración (Fail-Safe inverso) | Caso A: desconectar la señal del MQ-7. Caso B: apagar un nodo sensor. | A: error `5.03` a los 60 s. B: timeout a los 93 s. En ambos: estado seguro + alarma de falla. | I2 | I1 |
-| **PV-06** | RF-03, RNF-03 | Integración (Malla Thread) | Cadena A (central) – B (router) – C (nodo tren de gas) en Canal 25; apagar B durante transmisión. | La malla reconverge por ruta de respaldo en ≤ 8.0 s manteniendo ML-EID, sin pérdida permanente. | I2 | I3 |
-| **PV-07** | RF-07 | Integración (Autonomía) | Desconectar la central (OTBR) e inyectar gas frío en el Nodo 1. | El Nodo 1 envía `PUT /act/cutoff` y `/act/alarm` dentro de la malla y cierra la válvula sin central. | I2 | I1 |
-| **PV-08** | RF-08, RNF-05 | Unitaria/Sistema (UI y chasis) | Verificar sincronía entre los 5 LEDs físicos y los estados web; validar ensamblaje FR-4 y carcasa. | Latencia visual web < 100 ms; LEDs reflejan el estado real; botón USR accesible y prensaestopas firmes. | I3 | I1 |
-| **PV-09** | RF-09, RNF-01 | Unitaria/Sistema (Instrumentación) | Ejecutar el demonio C++ bajo carga CoAP 30 min monitoreando fugas de memoria y contadores de red. | RAM RSS < 15 MB, CPU < 10%, 0 bytes perdidos (Valgrind); contadores RX/TX de `wpan0`/`wlan0` coinciden. | I1 | I3 |
-| **PV-10** | RF-10 | Integración (Seguridad) | Enviar `PUT /act/cutoff` o `/act/extractor` desde un cliente no autorizado sin clave PSK/HMAC válida. | El nodo y la central rechazan el paquete no autenticado y registran el intento de intrusión. | I2 | I3 |
+El responsable de verificación debe ser distinto del de implementación. En pruebas colaborativas, identificar a la persona que realmente ejecutó y firmó cada caso; las parejas propuestas abajo **no constituyen firmas**.
+
+## 2. Matriz principal
+
+| ID | Requisitos | Tipo y procedimiento | Criterio cuantificable | Herramienta / evidencia | Implementa | Verifica | Estado al corte |
+|---|---|---|---|---|---|---|---|
+| PV-01 | RF-01, RNF-04 | Integración: BeaglePlay sin configuración; asistente de primer arranque, zona y red, primer dato sin consola | AP disponible <20 s y proceso <3 min (objetivos a medir) | navegador, cronómetro, `systemctl`, `iw`, capturas | I1 | I3 | **PEND** BeaglePlay |
+| PV-02 | RF-02 | Integración: mantener USR ≥5 s y comprobar borrado y retorno al asistente | LEDs de confirmación, configuración limpia y nuevo bring-up | `gpiomon`, `journalctl`, `ls`, video | I1 | I2 | **PEND** BeaglePlay |
+| PV-03 | RF-04/05 | Unitaria: CBOR y 3 `PUT CON` duplicados en actuadores | Trama <52 B; actuador sin conmutación errática, código 2.04 si procede | Unity/CMock o test nativo, Wireshark, `tcpdump` | I2 | I1 | **PEND** test automatizado |
+| PV-04A | RF-04/05, RF-12 | Integración **simulada** Nodo 1: inyectar condición lógica de fuga sin liberar combustible; observar relé y pilotos | Estado «cerrado» activa **LED rojo**, desactiva verde; **no** extractor | simulación de entrada/orden, multímetro, video, log | I2 | I3 | **PEND** (sin electroválvula real) |
+| PV-04B | RF-04/05 | Integración Nodo 2: simular condición de CO y verificar extractor/relé + histéresis | Activación y desactivación según índice configurado; registrar tiempo real | monitor serie, multímetro, cronómetro, video | I2 | I3 | **PEND** evidencia física |
+| PV-05 | RF-06/11 | Integración de fallas: sensor inválido, pérdida de nodo y tiempo de frescura central | Sensor inválido alarma local; contrato 60 s/93 s central a demostrar por separado | log serial y luego OTBR/pcap + cronómetro | I2 | I1 | **OBS-P parcial N3** sensor; red **PEND** |
+| PV-06 | RF-03, RNF-02/03 | Integración Thread/OTBR; derribar router intermedio con ruta alternativa | Comunicación real SBC–ESP32, reconvergencia ≤8 s solo si topología lo permite | `ot-ctl`, CoAP, tcpdump, Wireshark, cronómetro | I2 | I3 | **PEND** conexión a BeaglePlay |
+| PV-07 | RF-07 | Integración: sin central, forzar condición de riesgo y comprobar salida local y mensajería a otro nodo | Acción local independiente; mensaje entre nodos si diseño lo requiere | puerto serie, monitor físico, captura paquetes | I2 | I1 | **PEND** autonomía de red |
+| PV-08 | RF-08, RNF-05 | Sistema: 5 LEDs de BeaglePlay + web y carcasas; comparar estados | Estado coherente; caja estable; interfaz accesible sin terminal | navegador, DevTools, fotografía, checklist | I3 | I1 | **PEND** BeaglePlay/carcasa |
+| PV-09 | RF-09, RNF-01 | Sistema: demonio Linux 30 min; CPU/RSS/RX/TX/puertos, memoria | Metas de la especificación: <15MB RSS, <10% CPU, pérdidas definitivas 0B (si viable) | `/proc`, `/sys`, `ss`, `ip -s`, `perf`, `strace`, Valgrind | I1 | I3 | **PEND** BeaglePlay |
+| PV-10 | RF-10 | Integración: orden CoAP no autorizada o alterada | Rechazo sin alterar salida; registro en bitácora | cliente CoAP de prueba, Wireshark, logs | I2 | I3 | **PEND** autenticación |
+| PV-11 | RF-11 | **Banco N3:** observar serie COM9; sin lectura válida MQ-7 activar alarma local; reconectar con fuente desconectada y observar recuperación | Mensajes `falla=1` + `baliza=ON`, LED/buzzer activos; retorno `falla=0` + `baliza=OFF` | pyserial/miniterm 115200, consola aportada, observación física | I2 | I1 | **OBS-P**, secuencia observada 30/11; ver [registro](evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) |
+| PV-12 | RF-03 | Integración SBC–MCU: BeaglePlay intercambia telemetría y comandos CoAP con los 3 ESP32 | petición/respuesta capturada y salida física sincronizada | `tcpdump`, `ot-ctl`, `coap-client`, logs central | I1/I2 | I3 | **PEND** BeaglePlay |
+| PV-13 | RF-12, RNF-06 | **Banco N1:** revisión alimentaciones, relé en reposo, LED rojo, L7805ACV | Contactos COM–NC cerrados, COM–NO abiertos, resistores nominales, ausencia de conexión 5V→3V3; confirmar OUT≈5 V **antes** de conectar cargas | multímetro, inspección y foto | I3 | I2 | **OBS-P parcial**, **sin autorización de energización**; ver [registro](evidencias/NODO1_DIAGNOSTICO_2026-11-30.md) |
+| PV-14 | RNF-05/06 | Inspección mecánica y eléctrica final de 3 nodos; verificar estabilidad y encapsulado | sin contactos sueltos, caja, fijaciones, ventilación, acceso USB/reset, tolerancias eléctricas | multímetro, foto, inspección cruzada | I3 | I1 | **PEND** |
+| PV-15 | RNF-07 | Auditoría documental: comprobar responsables, versiones, resultados, fotos, reporte IA y video | Todos los casos trazables, autor/verificador distintos, estado sincero | Git log, README, lista de evidencias | I3 | I2 | **PEND** cierre |
+
+**Importante:** El firmware puede contener manejadores CoAP, pero su presencia en código no equivale a probar intercambio real. El parpadeo del N3 observado confirma la **salida física local**, no que la central BeaglePlay lo haya ordenado.
+
+## 3. Registro de mediciones disponible
+
+### Nodo 1 — ensayo eléctrico, sin alimentación
+
+| Punto/caso | Observación reportada | Interpretación |
+|---|---|---|
+| Línea +5 V–GND en continuidad | Inicialmente OL | No mostró corto franco en esa modalidad; más tarde sí se midió carga resistiva |
+| GND del ESP32 / sensor MQ / DC− del relé | continuidad en los tres | Retorno común comprobado |
+| +5 V–DC+ del relé | continuidad | Positivo del relé conectado a riel |
+| COM–NC y COM–NO, contactos aislados | pita / OL | Normal para relé sin energizar |
+| Resistencia LED rojo | 0,335 kΩ (≈335 Ω) | Compatible con nominal 330 Ω |
+| NC → resistencia → ánodo rojo | ≈330 Ω | Hay resistor en el camino observado |
+| Cátodo rojo → GND | continuidad | Retorno del LED conectado |
+| L7805ACV IN/GND/OUT | continuidad a 12V/GND/5V | Cableado correspondientemente identificado |
+| Electrolítico de entrada | 25 V o más; + a IN, − a GND | Compatible con entrada de 12 V; revisar calidad de soldaduras |
+| Electrolítico de salida 100 µF | 25 V o más; + a OUT, − a GND | Compatible con salida de 5 V |
+| OUT +5 V–GND / MQ VCC–GND | ≈35 Ω en ambos | Carga/conducción compartida; **sin aislar no se identifica origen** |
+| IN +12 V–GND | OL o alta resistencia | Sin cortocircuito franco detectado |
+| OUT +5 V–pin 3V3 | lecturas inconsistentes (0 Ω inicial, luego variables) | **No descarta cableado accidental**; revisar físicamente |
+
+**No consta:** salida de 5 V energizada y medida en esta secuencia, consumo, disipación, verificación de nivel de IN, activación del relé, LEDs verde/rojo simultáneos ni verificación cruzada.
+
+### Nodo 3 — ensayo serial y desconexión (30/11)
+
+- **COM9**, USB CH343, 115200 baudios, Windows, Python 3.11 + pyserial 3.5.
+- Estado normal: `CO=7.0%`, luego `CO=6.8%`, `baliza=OFF (rem=0 loc=0) falla=0`.
+- Con MQ-7 retirado: `MQ-7 implausible (0 mV)`, `BALIZA ACTIVADA (remota=0 local=1)`, `falla=1` y el equipo observó luz y sonido.
+- Tras reconexión del MQ-7: `baliza=OFF`, `falla=0`; el usuario confirmó explícitamente que el apagado siguió a la reconexión.
+- Los anuncios OpenThread se observaron, **sin evidencia aún de entrega de CoAP a la BeaglePlay**.
+- El sensor NO está calibrado en ppm; el índice del firmware no es concentración porcentual.
+
+## 4. Cómo aprobar cada fila antes de la sustentación
+
+Para cada prueba, completar una bitácora mínima:
+
+```text
+ID de prueba:
+Fecha/hora:
+Commit probado (SHA):
+Placa + fuente + conexión:
+Persona que implementó:
+Persona que verificó (distinta):
+Instrumentos y rangos:
+Paso a paso ejecutado:
+Dato(s) obtenido(s):
+Criterio aplicado:
+Resultado: APROB / FALLÓ / PEND / OBS-P
+Evidencia relativa: docs/evidencias/...
+Observaciones o incidencias:
+```
+
+No marcar APROB sin esa evidencia; repetir cualquier prueba de hardware sin conectar o desconectar periféricos con el circuito energizado. Evitar generar o liberar gases peligrosos para la demostración académica.

@@ -1,127 +1,107 @@
-# Nodo 3 — Pasillo de Operarios y Baliza de Evacuación (ESP32-C6)
+# Nodo 3 — Pasillo de operarios: MQ-7 y baliza audible/visual (ESP32-C6)
 
-Tercer nodo de campo. Vigila el **CO en la zona respirable** del pasillo y activa la
-**baliza de evacuación** (buzzer + LED de alto brillo). Opera además como **router Thread
-de respaldo** de la malla.
+**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Estado documental:** 30/11/2026. **Código existente:** [`main/nodo3_pasillo.c`](main/nodo3_pasillo.c), **sin modificaciones aquí**.
 
-> La baliza se activa por **dos vías**: cuando la central lo ordena (`/act/alarm`, por fuga de
-> gas en el Nodo 1 o CO alto en el Nodo 2) **o** localmente si el CO del pasillo supera el
-> umbral. Si hay CO alto local, la baliza sigue sonando aunque la central ordene apagarla
-> (la seguridad del personal manda).
+> **Resultado central:** el 30/11 se observó por serial y físicamente una prueba local: sensor MQ-7 desconectado → `falla=1` + `baliza=ON` → LED convencional parpadea y buzzer suena; reconectado posteriormente por el equipo → `falla=0` + `baliza=OFF`. **No implica integración todavía con la BeaglePlay** ni sensor calibrado.
 
----
+## 1. Función y lugar en el sistema
 
-## Función
+Vigilar la atmósfera del pasillo de operarios con MQ-7 y alertar con buzzer y LED convencional. La baliza puede activarse localmente por índice alto de CO/falla de sensor, o por una orden remota `PUT /act/alarm`. La radio ESP32-C6 usa ESP-IDF y OpenThread; la participación real como router del sistema completo queda por probar con más dispositivos.
 
-- Mide **CO** en zona respirable con un **MQ-7** (analógico, por ADC).
-- Expone el recurso de actuación `/act/alarm` (**PUT CON idempotente**).
-- Controla la baliza: **buzzer** + **LED** de alto brillo, con **parpadeo** mientras la alarma
-  esté activa.
-- Publica telemetría CoAP en `/env/air` (payload **CBOR < 52 bytes**).
+**Montaje actualizado:** LED **normal** con resistencia de 330 Ω; no LED estrella de potencia. El MOSFET IRFZ44Z ya no es necesario para el LED normal. Si permanece físicamente soldado, revisarlo antes de energizar.
 
----
+## 2. Mapa de pines y alimentación
 
-## Mapa de pines
+| Señal | ESP32-C6 | Componente | Observación |
+|---|---|---|---|
+| ADC CO | **GPIO3 / ADC1_CH3** | MQ-7 AO | Divisor resistivo 10 kΩ + 15 kΩ |
+| Control buzzer | **GPIO10** | buzzer activo de 5 V | El código pone HIGH para sonar; **verificar corriente y usar driver si es necesario** |
+| LED baliza | **GPIO11** | LED convencional | Resist. 330 Ω serie, HIGH = encendido |
+| GND | GND | sensor/LED y referencia control | GND compartida, sin aplicar 5V a GPIO |
+| +5 V | regulador local (p. ej. L7805ACV) | calefactor MQ-7 y alimentación del buzzer si su etapa lo requiere | 12V→5V; medir bajo carga antes de conectar |
+| USB PC | puerto de placa | alimentación de microcontrolador durante ensayo | La conexión Windows identificada fue **CH343 COM9** |
 
-| Señal | Pin ESP32-C6 | Notas |
-|-------|-------------|-------|
-| MQ-7 `AO` (CO) | **GPIO3** (ADC1_CH3) | Salida 5 V por divisor **10 kΩ + 15 kΩ** → ≤ 3.0 V para el ADC |
-| Buzzer activo | **GPIO10** | Disparo en **HIGH** (HIGH = suena) |
-| Baliza LED | **GPIO11** | Disparo en **HIGH**, con resistencia **330 Ω** en serie |
+## 3. Conexiones y cableado
 
-Alimentación: 12 VDC regulada a 5 V. El buzzer suele ser de 5 V; el LED se maneja por GPIO (3.3 V) con su resistencia.
+| # | Origen | Destino | Comprobación |
+|---|---|---|---|
+| 1 | riel +5 V | MQ-7 `VCC` | 5V regulados, no pin 3V3 |
+| 2 | GND | MQ-7 `GND`, ESP32 GND, cátodo del LED | retorno común |
+| 3 | MQ-7 AO | R1=10 kΩ | ADC nunca directo a señal 5V |
+| 4 | unión R1/R2 | GPIO3 y R2=15 kΩ→GND | tensión ADC ≤3,3 V medida antes de conectar |
+| 5 | GPIO11 | R=330 Ω→ánodo LED convencional | visual de alarma |
+| 6 | cátodo LED | GND | orientación directa |
+| 7 | GPIO10 | **entrada de control** de buzzer/driver | Actualmente el README original indicaba conexión directa a positivo del buzzer: **no repetir sin verificar consumo real** |
+| 8 | buzzer 5 V | +5V y retorno a través del driver adecuado | **Topología exacta de etapa por confirmar en el montaje real**, antes de darla como especificación cerrada |
 
----
+**Nota importante de seguridad:** se oyó buzzer y se vio LED; esto **no** certifica que la corriente del buzzer esté dentro del límite del GPIO. Un buzzer de 5V no debe recibir alimentación de 5V procedente directamente de GPIO10. Medir corriente y verificar/añadir transistor adecuado si corresponde. Mantener fuente de 12V desconectada al manipular sensores o cables.
 
-## Conexiones (tabla de cableado)
+## 4. Recursos de red y contrato de datos
 
-| # | Desde | Hacia | Cable | Notas |
-|---|-------|-------|-------|-------|
-| 1 | Fuente **+5V** | MQ-7 **VCC** | Rojo | Calefactor interno del MQ-7 |
-| 2 | GND común | MQ-7 / ESP32 / buzzer / LED **GND** | Negro | **Tierra común obligatoria** |
-| 3 | MQ-7 **AO** | **R1 (10 kΩ)** → nodo central del divisor | Azul | Señal analógica de CO |
-| 4 | Nodo central del divisor | ESP32-C6 **GPIO3** | Azul | Tensión reducida a ≤ 3.0 V |
-| 5 | **R2 (15 kΩ)** | GND común | Negro | Rama inferior del divisor |
-| 6 | ESP32-C6 **GPIO10** | Buzzer **(+)** | Verde | Control del buzzer (HIGH = ON) |
-| 7 | Buzzer **(−)** | GND común | Negro | Retorno del buzzer |
-| 8 | ESP32-C6 **GPIO11** | **R (330 Ω)** → LED **ánodo (+)** | Verde | Control del LED de la baliza |
-| 9 | LED **cátodo (−)** | GND común | Negro | Retorno del LED |
+| Recurso | Método | Payload | Función |
+|---|---|---|---|
+| `/env/air` | GET | CBOR `{t,c,a,f}` | tipo de nodo, índice de CO, alarma, falla de sonda |
+| `/act/alarm` | PUT confirmable | CBOR entero `1`/`0` | alarma remota idempotente según código |
 
-> La resistencia de **330 Ω** en serie con el LED es obligatoria para limitar la corriente y
-> no dañar el pin ni el LED.
+El receptor de comandos existe en firmware, pero **no hay todavía evidencia de activación desde BeaglePlay**. Los mensajes OpenThread `Send Advertisement`, `Sent IPv6 UDP msg` no prueban la conexión de malla con otros nodos.
 
----
-
-## Recursos CoAP
-
-| Recurso | Método | Payload CBOR | Descripción |
-|---------|--------|--------------|-------------|
-| `/env/air` | GET | mapa `{t,c,a,f}` | Telemetría: tipo, CO 0–100, estado baliza, falla |
-| `/act/alarm` | PUT CON | entero `1`=activar, `0`=desactivar | Control de la baliza desde la central. Idempotente |
-
-**Telemetría `/env/air` (CBOR):**
-- `t`: tipo de nodo (3 = pasillo)
-- `c`: índice de CO 0–100
-- `a`: estado de la baliza (0 off, 1 on)
-- `f`: falla de sonda (0/1)
-
----
-
-## Lógica de la baliza (dos fuentes de alarma)
-
-La baliza se enciende si **cualquiera** de estas dos condiciones es verdadera:
-
-1. **Alarma remota** — la central envía `PUT /act/alarm` con `v=1`.
-2. **Alarma local** — el CO del pasillo supera el umbral (autonomía, RF-07).
-
-Cuando la central ordena apagar (`v=0`), solo se cancela la fuente remota: **si todavía hay CO
-alto local, la baliza sigue activa**. Esto protege al personal aunque la central se equivoque o
-falle.
-
-Umbrales de arranque (se calibran en campo), en `nodo3_pasillo.c`:
+## 5. Lógica y umbrales en firmware
 
 ```c
-#define UMBRAL_CO_ALARMA    45.0f   // dispara baliza local
-#define UMBRAL_CO_APAGADO   30.0f   // histéresis de apagado
+#define UMBRAL_CO_ALARMA       45.0f
+#define UMBRAL_CO_APAGADO      30.0f
+#define BALIZA_PARPADEO_MS     150
+#define BUZZER_GPIO           10
+#define BALIZA_LED_GPIO       11
 ```
 
----
+Alarma = condición local (índice de CO alto o ADC inválido) **O** comando remoto. Se apaga cuando no existe ninguna condición activa. La cadencia de 150 ms se usa en la tarea de parpadeo. Los índices 45/30 son proporciones de escala ADC, **NO porcentaje de CO en la atmósfera ni ppm**. El MQ-7 necesita precalentamiento/calibración y validación de su secuencia de calefactor.
 
-## Compilar y flashear
+## 6. Prueba observada: consola serial Windows + salida física (30/11)
+
+**Evidencia detallada:** [NODO3_PRUEBA_SERIAL_2026-11-30.md](../../docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md).
+
+- PC Windows, Python 3.11, `pyserial` 3.5; Windows reconoció interfaz **CH343 (COM9)**.
+- **Monitor ejecutado:** `py -m serial.tools.miniterm COM9 115200`. `idf.py` no estaba disponible: **no se hizo flash desde Windows** en esta prueba.
+- Mensajes normales reportados: `CO=7.0% baliza=OFF ... falla=0` y luego `CO=6.8% baliza=OFF ... falla=0`.
+- Al retirar sensor, `MQ-7 implausible (0 mV)` y `BALIZA ACTIVADA (remota=0 local=1)`; LED parpadeó y buzzer sonó.
+- Al volver a conectar sensor, `Baliza apagada` y `CO=9.6% baliza=OFF ... falla=0`. El equipo **confirmó que la reconexión causó la recuperación**, no una falla temporal inexplicada.
+- OpenThread produjo tramas/anuncios UDP/IPv6. No hay captura real del recurso `/act/alarm` enviado por la BeaglePlay ni valor de CO calibrado.
+
+![Foto disponible de Nodo 3 conectado por USB](../../docs/evidencias/fotos/N3_montaje_USB_previo_2026-11-30.webp)
+
+*Fotografía de montaje de una sesión previa; no sustituye el video de disparo de alarma. Las fotos nuevas del usuario se deben colocar con los nombres sugeridos en el [índice fotográfico](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).*
+
+## 7. Pruebas y criterios pendientes
+
+| ID | Prueba | Estado al corte |
+|---|---|---|
+| **PV-11** | Desconexión/reconexión MQ-7 → alarma y recuperación local | **OBS-P**, reproducir con verificador independiente y sin conexión en caliente |
+| PV-03 | Payload CBOR, repetición idempotente de 3 órdenes | Pendiente |
+| PV-05 | Max-Age 60 s, timeout 93 s desde central | **No cubierto** por la desconexión local |
+| PV-06 | Malla Thread multihop/ruta alternativa | Pendiente |
+| PV-12 | Orden de baliza desde SBC | Pendiente |
+| PV-14 | Corriente buzzer, GPIO10, LED y carcasa | Pendiente |
+
+**Herramientas:** Windows PowerShell, pyserial/miniterm, ESP-IDF, multímetro, captura de paquetes OTBR/CoAP cuando se integre, video y fotogramas. Implementa I2 / verifica I1 según matriz, confirmar nombres/firmas.
+
+## 8. Compilación / monitor
+
+```powershell
+# Solo monitor (firmware ya grabado, COM9 observado):
+py -m serial.tools.miniterm COM9 115200
+```
 
 ```bash
+# Compilar en una terminal con ESP-IDF activado y hardware eléctricamente verificado:
 cd firmware/nodo3_pasillo
 idf.py set-target esp32c6
 idf.py build
-idf.py -p /dev/ttyACM0 flash monitor
+idf.py -p /dev/ttyACM0 flash monitor  # Ubuntu; cambiar puerto real
 ```
 
----
+En Windows ESP-IDF usa COM detectado. Consultar [GUIA_COMPILACION.md](../../docs/GUIA_COMPILACION.md). **Nunca hacer flash mientras miniterm tiene abierto el mismo COM**.
 
-## Pruebas de la matriz que aplican a este nodo
+## 9. Seguridad y documentos relacionados
 
-- **PV-04A / PV-04B:** al dispararse el Nodo 1 (fuga CH₄) o el Nodo 2 (CO), la central envía
-  `/act/alarm` y esta baliza debe sonar/encender.
-- **PV-05 (Fail-Safe inverso):** desconectar la señal del MQ-7 o apagar el nodo → alarma local
-  por precaución (o la central lo detecta por timeout).
-- **PV-06 (Malla Thread):** este nodo actúa como **router de respaldo**; al caer un nodo
-  intermedio, la malla reconverge usándolo.
-
----
-
-## Notas de puesta en marcha
-
-- **Sin el MQ-7 conectado**, GPIO3 queda flotante y el valor `CO=` del log es solo ruido;
-  puede incluso disparar la alarma local de forma espuria (normal sin sensor).
-- Puedes probar la baliza **sin sensor** enviando `/act/alarm` desde la central (cuando exista)
-  o forzando `s_alarma_local` en código para banco.
-- El buzzer activo suena al recibir HIGH; si usas un buzzer **pasivo**, habría que generar una
-  frecuencia (PWM) — avísame y lo adapto.
-
-## Estado de validación
-
-- [ ] Compila y arranca sin panic.
-- [ ] Radio Thread en Canal 25 + CoAP activo.
-- [ ] Lectura del MQ-7 (CO).
-- [ ] Baliza: buzzer + LED con parpadeo.
-- [ ] Respuesta al recurso `/act/alarm`.
+No manipular físicamente sensor ni alimentaciones con el circuito energizado. Los sensores MOX no sustituyen detectores certificados; las balizas de la maqueta no sustituyen sistemas de evacuación reales. Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [uso IA](../../docs/USO_IA.md), [fotos](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).

@@ -1,174 +1,109 @@
-# Nodo 1 — Tren de Gas y Corte de Suministro (ESP32-C6)
+# Nodo 1 — Tren de gas: sensor y simulación de corte (ESP32-C6)
 
-Firmware del primer nodo de campo del sistema de **seguridad diferenciada para recintos
-de combustión** (gas natural CH₄ / GLP). Este nodo vigila la **fuga de combustible sin quemar**
-y, ante peligro, **corta el suministro de gas** cerrando una electroválvula normalmente cerrada (NC).
+**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Estado documental:** 30/11/2026. **Código existente:** [`main/nodo1_tren_gas.c`](main/nodo1_tren_gas.c), **sin cambios en este paquete**.
 
-> Regla de seguridad clave: este nodo **nunca** enciende extractores. Ante una fuga de gas
-> combustible, encender un motor eléctrico no certificado podría provocar una chispa en una
-> atmósfera potencialmente explosiva. La acción correcta es **cortar el gas** y **avisar** (la
-> baliza la activa el Nodo 3).
+> **Alcance real:** en esta maqueta **NO se instaló electroválvula**. Se simulan dos estados con **LED verde (apertura lógica)** y **LED rojo (cierre lógico)** a través de un relé. No demostrar control mecánico de gas ni seguridad industrial certificada.
 
----
+## 1. Función y lugar en el sistema
 
-## Función
+Este nodo representa el punto de vigilancia del tren de gas y sus quemadores. El firmware ESP-IDF del ESP32-C6 adquiere un índice relativo de la señal de gas (sensor definido en código como **MQ-6**), y expone recursos CoAP para indicar una condición de corte. Si detecta señal crítica o falla, su lógica busca la condición de «válvula cerrada», representada en la maqueta por el LED rojo.
 
-- Mide gas combustible (CH₄/GLP) con un sensor **MQ-6** (analógico, por ADC).
-- Publica telemetría por **CoAP Observe** en `/env/air` con payload **CBOR < 52 bytes**.
-- Expone el recurso de actuación `/act/cutoff` (**PUT CON idempotente**).
-- Controla el relé que energiza la **electroválvula NC**:
-  - relé energizado (GPIO en **LOW**) → válvula **abierta** → paso de gas (piloto verde);
-  - relé apagado (GPIO en **HIGH**) → válvula **cerrada** → corte (piloto rojo).
+**Inconsistencia de BOM por resolver:** la lista de compras inicial indica **MQ-4**, mientras que el firmware y el README anterior dicen **MQ-6**. No asumir que se trata del mismo sensor: verificar fotografía/serigrafía del módulo físico y documentar adaptación/calibración.
 
-### Principio fail-safe (normalmente cerrada)
-La válvula NC cierra por **resorte mecánico** cuando pierde energía. Por eso, ante fuga,
-falla de sonda o corte eléctrico, el firmware **desenergiza el relé** y el gas se corta en < 1 s.
-El arranque también es seguro: el nodo inicia con la **válvula cerrada** hasta que la red está lista.
+## 2. Mapa de pines y alimentación
 
----
+| Señal | ESP32-C6 | Componente | Observación |
+|---|---|---|---|
+| Señal analógica AO | **GPIO2 / ADC1_CH2** | MQ-6 según software | Divisor 10k/15k imprescindible entre AO 5V y ADC 3,3V |
+| Orden de relé | **GPIO4** | `IN` relé 5V | Código asume relé activo con nivel LOW; compatibilidad real con 3,3V aún no verificada |
+| GND | GND | Relé `DC−`, MQ, retorno LEDs | Referencia compartida; evitar doble alimentación accidental |
+| Fuente periféricos | fuente +5V | MQ `VCC`, relé `DC+`, `COM` | Obtenida localmente por **L7805ACV** 12→5 V (lineal) |
+| ESP32-C6 | USB en pruebas | Placa | No conectar 5V del L7805 al pin 3V3 |
 
-## Mapa de pines
+**Regulador local:** L7805ACV, vista frontal texto hacia ti: 1=IN (+12V), 2=GND, 3=OUT (+5V). Un condensador de entrada ≥25 V y uno de salida de 100 µF ≥25 V fueron inspeccionados; confirmar desacoplo recomendado y calentamiento bajo carga antes de energizar.
 
-| Señal | Pin ESP32-C6 | Notas |
-|-------|-------------|-------|
-| MQ-6 `AO` (gas combustible) | **GPIO2** (ADC1_CH2) | Salida 5 V pasada por divisor **10 kΩ + 15 kΩ** → ≤ 3.0 V seguros para el ADC de 3.3 V |
-| Relé `IN` (electroválvula NC) | **GPIO4** | Módulo RM1-5V-1, **disparo en LOW** (Low Level Trigger) |
+## 3. Conexiones y cableado
 
-Alimentación: 12 VDC regulada localmente a 5 V (L7805). El MQ-6 trabaja a 5 V.
+| # | Origen | Destino | Estado/nota |
+|---|---|---|---|
+| 1 | L7805 `OUT` +5V | MQ `VCC` | Fuente nominal; tensión real bajo carga pendiente |
+| 2 | L7805 `OUT` +5V | Relé `DC+` | Continuidad reportada |
+| 3 | GND común | MQ `GND`, relé `DC−`, ESP32 GND y cátodos LEDs | Continuidad en varios puntos reportada |
+| 4 | MQ `AO` | R1=10 kΩ | Parte alta del divisor ADC |
+| 5 | Unión R1–R2 | GPIO2 | No aplicar salida AO de 5 V directamente |
+| 6 | Unión R1–R2 | R2=15 kΩ a GND | Razón nominal: salida ADC ≈0,6× AO |
+| 7 | GPIO4 | Relé `IN` | **Pendiente** probar umbral de entrada, nivel LOW/HIGH y arranque |
+| 8 | +5 V | Relé **COM** | **NO +12 V**, porque solo se alimentan LEDs indicadores |
+| 9 | Relé **NO** | R=330 Ω → ánodo LED **verde** | «Abierta» cuando el relé está energizado |
+| 10 | Relé **NC** | R=330 Ω → ánodo LED **rojo** | «Cerrada» con relé en reposo y energía de 5 V |
+| 11 | Cátodos LED verde y rojo | GND común | Evitar conexiones invertidas y puentes de estaño |
 
----
+**Estados esperados (condicionales al modo de disparo realmente verificado):**
 
-## Conexiones
+| GPIO4 según firmware | Relé | LED verde (NO) | LED rojo (NC) | Significado simulado |
+|---|---|---|---|---|
+| LOW | energizado | encendido | apagado | válvula simulada abierta |
+| HIGH | desenergizado | apagado | encendido | válvula simulada cerrada |
+| **Sin 5 V** | desenergizado | apagado | apagado | **no hay señalización de corte real**, ambos apagados |
 
-### Tabla de cableado (paso a paso)
+No usar 3V3 para alimentar módulo relé 5V ni compartir directamente su alimentación con salida GPIO. El módulo serigrafiado HIGH/LOW debe caracterizarse **antes** de conectar una carga real.
 
-Conecta cada punto respetando el color de cable recomendado:
+## 4. Recursos de red y contrato de datos
 
-| # | Desde | Hacia | Cable | Notas |
-|---|-------|-------|-------|-------|
-| 1 | Fuente **+5V** | MQ-6 **VCC** | Rojo | El MQ-6 se alimenta a 5 V (su calefactor interno) |
-| 2 | Fuente **+5V** | Relé **VCC** | Rojo | El módulo relé es de 5 V |
-| 3 | Fuente **GND** | GND común (MQ-6, ESP32, relé, válvula) | Negro | **Tierra común obligatoria** entre todo |
-| 4 | MQ-6 **AO** | **R1 (10 kΩ)** → nodo central del divisor | Azul | Señal analógica del sensor |
-| 5 | Nodo central del divisor | ESP32-C6 **GPIO2** (ADC1_CH2) | Azul | Entra la tensión ya reducida a ≤ 3.0 V |
-| 6 | **R2 (15 kΩ)** | GND común | Negro | Rama inferior del divisor |
-| 7 | ESP32-C6 **GPIO4** | Relé **IN** | Verde | Control del relé (disparo en LOW) |
-| 8 | ESP32-C6 **GND** | GND común | Negro | Referencia de la lógica |
-| 9 | Fuente **+12V** | Relé **COM** | Rojo | Alimenta la carga de la electroválvula |
-| 10 | Relé **NA** | Electroválvula **(+)** | Rojo | Al cerrar el relé, energiza la válvula (la abre) |
-| 11 | Electroválvula **(−)** | GND común | Negro | Retorno de la válvula |
+| Recurso | Método | Contenido | Propósito |
+|---|---|---|---|
+| `/env/air` | GET / Observe previsto | CBOR `{t,g,v,f}` | Índice de gas (0–100), válvula lógica y falla |
+| `/act/cutoff` | PUT confirmable | entero CBOR `1` cerrar, `0` abrir | Solicitar estado; requiere validación de red real |
 
-> ⚠️ **Lo más importante:** todos los dispositivos deben compartir la **misma tierra (GND)**.
-> Si la ESP32-C6 y la fuente de 12 V no comparten GND, el ADC medirá valores erráticos y el
-> relé puede no conmutar.
+`g` es índice derivado de tensión, **no CH₄ ppm ni %vol**. El código conserva lógica de rechazo de reapertura si continúa la condición de peligro; **no probado todavía** desde BeaglePlay.
 
-> La ESP32-C6 trabaja a **3.3 V** y su ADC **no tolera 5 V**. Por eso la salida `AO` del MQ-6
-> (que puede llegar a ~5 V) **nunca** se conecta directa al GPIO2: siempre pasa por el divisor.
-
-### Detalle del divisor de tensión
-
-El divisor reduce la salida de 5 V del sensor a un máximo seguro de ~3.0 V para el ADC:
-
-```
-Vout = Vin × R2 / (R1 + R2) = 5.0 × 15 / (10 + 15) = 3.0 V
-```
-
-- **R1 = 10 kΩ** en serie (entre `AO` del MQ-6 y el nodo de salida).
-- **R2 = 15 kΩ** del nodo de salida a GND.
-- El **nodo central** (unión de R1 y R2) es el que va a **GPIO2**.
-
----
-
-## Recursos CoAP
-
-| Recurso | Método | Payload CBOR | Descripción |
-|---------|--------|--------------|-------------|
-| `/env/air` | GET (+ Observe) | mapa `{t,g,v,f}` | Telemetría: tipo de nodo, índice de gas 0–100, estado de válvula, flag de falla |
-| `/act/cutoff` | PUT CON | entero `1`=cerrar, `0`=abrir | Corte/reposición de gas. Idempotente. La reapertura se rechaza (4.03) si hay peligro vigente |
-
-**Telemetría `/env/air` (CBOR, claves de 1 carácter para caber en < 52 B):**
-- `t`: tipo de nodo (1 = tren de gas)
-- `g`: índice de gas combustible 0–100
-- `v`: estado de válvula (0 abierta, 1 cerrada)
-- `f`: falla de sonda (0/1)
-
-**Contrato de frescura (RF-06):** `/env/air` declara `Max-Age = 60 s`. Si la sonda se desconecta
-o satura, el filtro de plausibilidad lo detecta y la central lo interpreta como `5.03 Service
-Unavailable` a los 60 s.
-
----
-
-## Lógica de seguridad del nodo
-
-La **central (BeaglePlay)** toma la decisión global, pero el nodo también actúa por sí solo si
-pierde el enlace (autonomía, RF-07):
-
-- **Gas ≥ umbral de corte** → cierra la válvula (`/act/cutoff`).
-- **Sonda en falla** → corte preventivo (estado seguro).
-- La **reapertura nunca es automática**: requiere `PUT /act/cutoff` con `v=0` desde la central,
-  y solo se acepta si ya no hay condición de peligro.
-
-Umbrales de arranque (se calibran en campo), en `nodo1_tren_gas.c`:
+## 5. Lógica y umbrales en firmware
 
 ```c
-#define UMBRAL_GAS_ALERTA   28.0f   // aviso temprano (sobre el ruido de reposo)
-#define UMBRAL_GAS_CORTE    35.0f   // corte (calibrado al MQ-6 real del montaje)
+#define UMBRAL_GAS_ALERTA 28.0f
+#define UMBRAL_GAS_CORTE  35.0f
+#define RELE_ON_ABRIR_GAS   0   // LOW
+#define RELE_OFF_CORTAR_GAS 1   // HIGH
 ```
 
-> Valores calibrados en banco para el MQ-6 usado: en reposo lee ~10-25% y con
-> una fuente de gas (encendedor sin chispa) supera el 30%. Para un producto final
-> se calibrarían a ppm reales. Además, un pico de ruido aislado ya **no** marca
-> falla: se exigen 3 lecturas implausibles seguidas (filtro antifalsas alarmas).
+Los umbrales son índices experimentales del firmware y se deben ajustar al **sensor físico identificado**; no equivalen a un límite normativo de concentración. El código filtra muestras, puede declarar falla de plausibilidad y cuenta varias lecturas implausibles seguidas. **No extrapolar el ensayo de GPIO a un sistema de gas real.**
 
----
+## 6. Pruebas y resultados realmente reportados
 
-## Compilar y flashear
+Consultar [diagnóstico eléctrico de N1](../../docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md) y [matriz](../../docs/MATRIZ_DE_VERIFICACION.md).
 
-Requiere **ESP-IDF ≥ 5.1** con soporte OpenThread para ESP32-C6.
+- **Continuidades observadas:** GND entre ESP32/MQ/relé; +5V–DC+; L7805 IN/GND/OUT a su respectivo riel; condensadores de entrada y salida a rieles correspondientes.
+- **Relé en reposo:** COM–NC pita; COM–NO OL **con contactos aislados de la carga**.
+- **LED rojo:** resistencia ≈330–335 Ω, cátodo a GND con continuidad, caída en modo diodo de 1,6–2,2 V; una dificultad de encendido se investigó, sin reporte de prueba final bajo energía.
+- **Riel +5V–GND / MQ VCC–GND:** ~35 Ω en circuito soldado; se desconoce reparto real de cargas. Se revisó el uso del L7805, pero **no** se midió tensión regulada bajo carga ni temperatura.
+- **Alerta:** se reportó brevemente 0 Ω de 5V a pin 3V3, luego lectura variable; falta revisión física de aislamiento. **No interpretar como certificado de ausencia de corto.**
+
+## 7. Pruebas pendientes / criterios
+
+| ID | Ensayo | Criterio | Situación |
+|---|---|---|---|
+| PV-13 | Verificación eléctrica completa sin fuentes | Aislamiento 5V/3V3, riel 5V medido, niveles GPIO dentro de especificación | **parcial** |
+| PV-04A | Simular lógica de cierre con relé y pilotos | Rojo ON verde OFF ante corte, verdes/rojos mutuamente excluyentes, prueba de arranque | **pendiente** |
+| PV-03 | CoAP / CBOR y repetición idempotente | Respuesta 2.04 y estado estable | **pendiente** |
+| PV-07 | Operación sin central y activación del Nodo 3 | Registro de acción y confirmación red | **pendiente** |
+| PV-14 | Caja/baquelita/fuente | Termometría, cableado fijo, pruebas cruzadas | **pendiente** |
+
+**Herramientas:** multímetro, monitor serial, ESP-IDF, test unitario C, logs CoAP/Thread, video; implementar I2 y verificar I3 salvo reparto firmado diferente. Repetir pruebas eléctricas con fuente desconectada antes de energizar; no usar gas real.
+
+## 8. Compilación / monitor
 
 ```bash
 cd firmware/nodo1_tren_gas
 idf.py set-target esp32c6
 idf.py build
+# Solo si el montaje está aprobado eléctricamente:
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-El `sdkconfig.defaults` ya fija: target `esp32c6`, OpenThread FTD, CoAP, radio 802.15.4 nativa,
-IPv6 y Canal 25.
+En Windows usar la consola ESP-IDF y COM real; guía en [GUIA_COMPILACION.md](../../docs/GUIA_COMPILACION.md). **`git pull` no programa la placa**.
 
----
+## 9. Seguridad, limitaciones y documentación
 
-## Pruebas de la matriz que aplican a este nodo
+Prototipo docente **sin certificación**; no instalar válvula real ni liberar gas combustible en la demostración. Evitar GPIO sobre 3,3V; usar protección y medición de corriente de cargas; revisar disipación del L7805ACV. El LED rojo **no permanece encendido si se pierde alimentación**, por lo que no representa por sí mismo un diseño industrial fail-safe.
 
-- **PV-04A (Fuga CH₄):** liberar gas frío de encendedor (sin chispa) ~2 s sobre el MQ-6.
-  *Criterio:* en < 2.0 s la válvula cierra (`/act/cutoff`), se activa la baliza (Nodo 3) y el
-  extractor permanece **apagado**.
-- **PV-05 (Fail-Safe inverso):** desconectar la señal del sensor o apagar el nodo.
-  *Criterio:* error `5.03` a los 60 s o timeout a los 93 s → transición a estado seguro (corte).
-- **PV-07 (Autonomía):** apagar la central e inyectar gas. *Criterio:* el Nodo 1 envía
-  `PUT /act/cutoff` dentro de la malla y cierra la válvula **sin** la central.
-
----
-
-## Notas de puesta en marcha
-
-- **Sin el MQ-6 conectado**, el pin GPIO2 queda flotante y el valor `gas=` del log es solo
-  **ruido eléctrico** (no es una medición real). Es normal; al conectar el sensor pasará a
-  reflejar la lectura verdadera. También puede aparecer `falla=1` de forma intermitente sin
-  el sensor, por la misma razón.
-- El **MQ-6 requiere precalentamiento** (su calefactor interno tarda en estabilizarse). Deja
-  el sensor energizado unos minutos antes de calibrar.
-- La válvula aparece siempre **CERRADA** al arrancar: es el comportamiento seguro buscado.
-  La apertura solo ocurre por orden explícita de la central (`PUT /act/cutoff` con `v=0`), que
-  se implementará con el demonio de la BeaglePlay.
-
-## Estado de validación
-
-- [x] La placa arranca y ejecuta el firmware (sin panic).
-- [x] Arranque seguro: válvula cerrada al inicio.
-- [x] Radio Thread activa en Canal 25.
-- [x] Servidor CoAP activo (`/env/air`, `/act/cutoff`).
-- [x] Bucle de muestreo del sensor en ejecución.
-- [ ] Validación con el MQ-6 físico conectado (pendiente de soldadura).
-- [ ] Validación del relé + electroválvula.
-- [ ] Calibración del umbral a ppm reales.
+Links: [arquitectura](../../docs/ARQUITECTURA.md), [requisitos](../../docs/REQUERIMIENTOS.md), [matriz](../../docs/MATRIZ_DE_VERIFICACION.md), [evidencias fotográficas](../../docs/evidencias/INDICE_FOTOGRAFIAS.md).

@@ -1,103 +1,74 @@
-# Guía de Compilación y Flasheo (Ubuntu)
+# Guía reproducible — compilación, flasheo y monitor (Windows y Ubuntu)
 
-Pasos para compilar y cargar el firmware de los nodos ESP32-C6 desde cero.
+**Estado:** los tres proyectos ESP-IDF están en `firmware/` y se conservan **sin modificar** en esta entrega documental. La sesión demostrada en Windows fue **monitor de firmware ya grabado**, no compilación/flasheo exitoso en ese PC. Versión usada según registros antiguos de equipo: ESP-IDF 5.4 (confirmar en máquina donde se programe).
 
----
+## 1. Windows — leer firmware existente SIN flashear
 
-## 1. Requisitos: instalar ESP-IDF (una sola vez)
+Con placa eléctricamente aislada de circuitos externos no verificados, puerto serial identificado y fuente de 12 V desconectada:
 
-Se usó **ESP-IDF v5.4** (cualquier versión ≥ 5.1 con soporte OpenThread para ESP32-C6 sirve).
-
-```bash
-# Dependencias del sistema
-sudo apt update
-sudo apt install -y git wget flex bison gperf python3 python3-pip python3-venv \
-     cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0
-
-# Clonar ESP-IDF
-mkdir -p ~/esp && cd ~/esp
-git clone -b release/v5.4 --recursive https://github.com/espressif/esp-idf.git
-
-# Instalar el toolchain para ESP32-C6
-cd ~/esp/esp-idf
-./install.sh esp32c6
+```powershell
+# El equipo observó que CH343 aparecía como COM9:
+Get-PnpDevice -PresentOnly | Where-Object {$_.FriendlyName -match 'COM\d+'} |
+  Select-Object FriendlyName,Status
+py --version        # registro: Python 3.11.0
+py -m pip install pyserial
+py -m serial.tools.miniterm COM9 115200
 ```
 
-### Alias recomendado (para no cargar el entorno a mano cada vez)
+**Salir:** `Ctrl + ]`. El puerto puede cambiar entre computadores. Si el monitor permanece ocupado, cerrar otras consolas o IDE que usen el COM. Observar mensajes `nodo3_pasillo`, `CO=`, `baliza=`, `falla=`; no confundir anuncios OpenThread con telemetría central validada.
 
-```bash
-echo "alias get_idf='. \$HOME/esp/esp-idf/export.sh'" >> ~/.bashrc
-source ~/.bashrc
-```
+## 2. Windows — compilar/flashear con ESP-IDF instalado
 
-A partir de ahí, en cada terminal nueva basta con escribir `get_idf`.
+Instalar herramientas oficiales Espressif (EIM o instalación oficial ESP-IDF 5.4 compatible con ESP32-C6). Abrir **ESP-IDF PowerShell** / **ESP-IDF Command Prompt**, no una terminal ordinaria sin entorno:
 
----
-
-## 2. Clonar el repositorio
-
-```bash
-mkdir -p ~/SistemasLinuxEmbebidos/PROYECTO_3_SCI
-cd ~/SistemasLinuxEmbebidos/PROYECTO_3_SCI
-git clone https://github.com/dahenaor-source/Seguridad_Combustion_Industrial.git
-cd Seguridad_Combustion_Industrial
-```
-
-Para traer cambios nuevos más adelante: `git pull`.
-
----
-
-## 3. Compilar y flashear un nodo
-
-El flujo es el mismo para los tres nodos; solo cambia la carpeta.
-
-```bash
-# Cargar el entorno (o usar el alias: get_idf)
-. ~/esp/esp-idf/export.sh
-
-# Entrar a la carpeta del nodo (ejemplo: Nodo 1)
-cd firmware/nodo1_tren_gas      # o nodo2_horno / nodo3_pasillo
-
-# Fijar el chip (solo la primera vez por carpeta)
+```powershell
+idf.py --version
+cd C:\Users\danie\Seguridad_Combustion_Industrial\firmware\nodo3_pasillo
 idf.py set-target esp32c6
-
-# Compilar
 idf.py build
-
-# Ver el puerto de la placa conectada
-ls /dev/ttyACM* /dev/ttyUSB* 2>/dev/null
-
-# Flashear y abrir el monitor serie (ajusta el puerto)
-idf.py -p /dev/ttyACM0 flash monitor
+idf.py -p COM9 flash monitor
 ```
 
-- **Salir del monitor:** `Ctrl + ]`
-- **Permisos del puerto** (si da error de acceso): `sudo usermod -aG dialout $USER` y reiniciar sesión.
+**No ejecutar flash** con alimentación o cargas inseguras; verificar niveles y hardware primero. En esta conversación `idf.py` arrojó «no se reconoce», así que estos comandos son pasos **pendientes**, no hechos demostrados en Windows.
 
----
+## 3. Ubuntu — procedimiento de desarrollo existente
 
-## 4. Consejos y problemas comunes
+```bash
+# Activar ESP-IDF instalado
+. "$HOME/esp/esp-idf/export.sh"
+cd Seguridad_Combustion_Industrial/firmware/nodo3_pasillo
+idf.py set-target esp32c6
+idf.py build
+ls /dev/ttyACM* /dev/ttyUSB* 2>/dev/null
+idf.py -p /dev/ttyACM0 flash monitor    # adaptar puerto real
+```
 
-| Síntoma | Causa / solución |
-|---------|------------------|
-| `idf.py: command not found` | No cargaste el entorno en esa terminal: `. ~/esp/esp-idf/export.sh` (o `get_idf`) |
-| `espressif/tinycbor doesn't match` | Dependencia mal nombrada; el correcto es `espressif/cbor` (ya corregido en el repo) |
-| Error de red/panic al arrancar | Falta `esp_netif_init` + `esp_event_loop_create_default` (ya incluidos) |
-| Arranque "sucio" (reusa config vieja) | Borrar la flash: `idf.py -p /dev/ttyACM0 erase-flash` y volver a flashear |
-| `BMP180 no responde` | Normal si el sensor no está conectado; el Nodo 2 continúa solo con CO |
-| Lecturas de gas sin sentido | Normal si el sensor MQ no está conectado (pin flotante = ruido) |
+Para Nodo 1 o Nodo 2 cambiar únicamente la carpeta. La instalación de dependencias y el RCP/BeaglePlay deben seguir la configuración de los compañeros y de la versión ESP-IDF elegida.
 
----
+## 4. Control de versiones y evidencias
 
-## 5. Prueba rápida sin sensores
+```powershell
+cd C:\Users\danie\Seguridad_Combustion_Industrial
+git status --short
+git pull --ff-only origin main
+git log -1 --oneline
+```
 
-Los tres nodos arrancan y corren aunque **no haya sensores conectados**. En el monitor verás:
+Antes de la demo, anotar SHA real de firmware usado y adjuntar log del monitor/compilación. **Pull** solo descarga código; **build** compila; **flash** graba placa; **monitor** muestra serial.
 
-- El banner del nodo (`=== NODO X ... ===`).
-- Arranque seguro del actuador (válvula cerrada / extractor apagado / baliza apagada).
-- `StartingChannel:25` y la malla Thread formándose.
-- `Recursos CoAP registrados: ...`.
-- Líneas periódicas de telemetría con el valor del sensor (que será ruido sin el MQ conectado).
+## 5. Calidad del software y diagnóstico recomendado
 
-En el Nodo 3, el ruido del pin flotante suele cruzar el umbral y **disparar la baliza**, lo que
-permite ver el LED + buzzer parpadear sin necesidad del sensor.
+- ESP-IDF / firmware C: build reproducible, warnings, pruebas unitarias Unity cuando existan, `idf.py size` para tamaño/uso de memoria flash, registro de heap si se requiere.
+- Linux BeaglePlay: `systemctl`, `journalctl`, `ps`, `top`, `cat /proc/<pid>/status`, `cat /proc/meminfo`, `ip -s link`, `ss -uapn`, `strace`, `perf`, Valgrind sobre demonio C++17 si viable.
+- Malla: `ot-ctl state`, `ot-ctl router table`, `ot-ctl neighbor table`, `tcpdump`, Wireshark, consulta CoAP desde SBC, medir retardo/perdida, no solo mensajes publicitarios.
+- Informe de herramientas y costos: preferir APIs nativas C/C++ compiladas y herramientas ligeras en ejecución normal. Activar Valgrind/perf en sesiones de ensayo, no como dependencia permanente.
+
+## 6. Problemas documentados
+
+| Problema | Interpretación |
+|---|---|
+| `idf.py` no reconocido en PowerShell | IDF no instalado o entorno no activado; NO indica error de repositorio |
+| Puerto COM9 visible CH343 | Windows identifica interfaz USB serial, no certifica firmware ni sensores |
+| Sensor desconectado `falla=1` | Lógica local de plausibilidad activada, probar con maniobra eléctrica segura |
+| `CO=6.8%` en consola | Índice de la aplicación, NO porcentaje real de CO |
+| Falta BeaglePlay | No marcar PV-01/02/06/09/12 como aprobadas |

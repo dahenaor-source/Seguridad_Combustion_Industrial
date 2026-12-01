@@ -1,115 +1,71 @@
-# Arquitectura del Sistema
+# Arquitectura — Seguridad de Combustión Industrial
 
-Sistema autónomo de monitoreo atmosférico y **seguridad diferenciada** para recintos
-industriales de combustión limpia (gas natural CH₄ / GLP): salas de hornos (cerámica, vidrio,
-metales) y cuartos de calderas.
+**Versión documental: 30/11/2026.** Fuente técnica: implementación actual del repositorio `firmware/` y observaciones de banco del equipo. Diferenciar explícitamente **prototipo**, **diseño previsto** y **verificación**.
 
----
+## 1. Alcance
 
-## 1. Visión general
+El prototipo académico protege de forma conceptual un recinto con equipos de combustión a gas natural/GLP. Propone dos respuestas distintas: **CO / combustión incompleta → extracción y alarma**, **fuga de combustible → corte del suministro y alarma, sin activar extractor convencional**. No reemplaza los controladores o protecciones certificados de un horno ni funciona como instalación de seguridad real.
 
-Una red inalámbrica en malla vigila la atmósfera del recinto y reacciona **según el tipo de
-riesgo detectado**, en vez de aplicar una sola respuesta uniforme:
+## 2. Bloques
 
-```
-   [ Supervisor ]
-     (navegador)
-        │ Wi-Fi
-        ▼
-   ┌─────────────────────────┐        UART / Spinel
-   │  UNIDAD CENTRAL          │◄────────────────────────┐
-   │  BeaglePlay (Linux)      │                          │
-   │  - Border Router Thread  │                     ┌────┴────┐
-   │  - Lógica diferenciada   │                     │   RCP   │ (radio 802.15.4)
-   │  - Panel web + 5 LEDs    │                     └────┬────┘
-   └─────────────────────────┘                          │ malla Thread (Canal dinámico)
-                                   ┌──────────────┬──────┴───────┬──────────────┐
-                                   ▼              ▼              ▼              ▼
-                              [ Nodo 1 ]     [ Nodo 2 ]     [ Nodo 3 ]      (routers
-                              Tren de gas    Horno/Chim.    Pasillo         de respaldo)
-                              MQ-6 + válvula MQ-7+BMP180+   MQ-7 + baliza
-                                             extractor
+```text
+Supervisor (navegador) -- Wi-Fi / red local --> BeaglePlay (Linux, C/C++17) [PENDIENTE]
+                                               |
+                                         OTBR / RCP [PENDIENTE]
+                                               |
+                                    IEEE 802.15.4 / Thread
+                           +-------------------+-------------------+
+                           |                   |                   |
+                      ESP32-C6 N1         ESP32-C6 N2         ESP32-C6 N3
+                     MQ-6* / GPIO2        MQ-7 / GPIO3        MQ-7 / GPIO3
+                     Relé / GPIO4         BMP180 / I2C        Buzzer / GPIO10
+                     LEDs verde/rojo      Relé / GPIO5        LED / GPIO11
+                     (simulación)         Extractor             (convencional)
 ```
 
-- **Transporte:** CoAP sobre UDP/IPv6, con payloads binarios **CBOR (< 52 bytes)**.
-- **Red:** malla **Thread (IEEE 802.15.4)**, autorrecuperable. El canal lo selecciona la
-  BeaglePlay (ver [`CANALES.md`](CANALES.md)); durante el desarrollo los nodos usan el Canal 25.
-- **Autonomía:** si la central se apaga, los nodos siguen comunicándose entre sí y actuando
-  localmente (RF-07).
+\* MQ-6 es la referencia del firmware; el BOM original consignó MQ-4. Confirmar físicamente la referencia antes de finalizar la entrega.
 
----
+El diseño usa IPv6/6LoWPAN, recursos CoAP con CBOR, y canal 25 durante desarrollo. Ver [CANALES.md](CANALES.md). **Anuncios de red del Nodo 3 no demuestran todavía que los nodos hayan establecido una red malla entre sí ni integración con BeaglePlay.**
 
-## 2. La regla de oro: mitigación diferenciada
+## 3. Hardware por nodo
 
-El sistema distingue **dos riesgos opuestos** que exigen **acciones contrarias**:
+| Unidad | Sensor | Actuador físico montado / esperado | Estado |
+|---|---|---|---|
+| N1, tren de gas | MQ-6 según firmware, ADC GPIO2 | Relé 5 V accionando indicadores **verde (válvula simulada abierta)** y **rojo (simulada cerrada)**. No hay solenoide real | Cableado y pruebas parciales; señal GPIO4→IN con nivel lógico pendiente de confirmar |
+| N2, chimenea | MQ-7 ADC GPIO3; BMP180 I²C GPIO6/7 | Relé 5 V a extractor 12 V, **según README** | Evidencia de integración física por adjuntar |
+| N3, pasillo | MQ-7 ADC GPIO3 | Buzzer activo 5 V y **LED indicador convencional** con resistencia 330 Ω; no LED estrella | Funcionamiento local observado en banco; revisar adecuación de corriente GPIO10 |
+| Central | — | BeaglePlay, panel web, 5 LEDs, configuración, restauración e instrumentación **previstos** | A integrar cuando compañeros publiquen implementación y logs |
 
-| Riesgo | Gas | Acción | ¿Enciende extractor? |
-|--------|-----|--------|----------------------|
-| **Combustión incompleta** | CO (tóxico, no explosivo) | Extracción forzada al 100% + alarma | **Sí** |
-| **Fuga de combustible** | CH₄ / GLP (explosivo) | **Cortar el gas** (válvula NC) + evacuación | **No** (evita chispa) |
+**Alimentación:** 12 V DC en los nodos y 5 V para periféricos mediante L7805ACV montado por el equipo (lineal, **no Buck conmutado**) donde corresponda. ESP32-C6 del ensayo N3 por USB. No alimentar el pin 3V3 con 5 V. Revisar disipación y cargas antes de energizar conjuntos completos.
 
-> Encender un motor eléctrico ante una fuga de gas combustible podría provocar una chispa en
-> una atmósfera explosiva. Por eso el Nodo 1 **nunca** enciende extractores: corta el gas y avisa.
+## 4. Sensores y transmisión
 
-**Fail-safe inverso:** si un nodo pierde comunicación o una sonda falla, el sistema pasa a
-**estado seguro** (corte de gas o extracción según la zona) en lugar de quedarse esperando.
+| Unidad | Recurso | Variables previstas |
+|---|---|---|
+| N1 | `GET /env/air` | CBOR `{t,g,v,f}`; índice gas (0–100, no ppm), válvula lógica, falla |
+| N2 | `GET /env/air` | `{t,c,T,h,x,f}`; CO índice, temperatura BMP180, `h=0` reservado porque BMP180 **no mide humedad**, extractor, falla |
+| N3 | `GET /env/air` | `{t,c,a,f}`; CO índice, baliza, falla |
 
----
+Actuación por `PUT /act/cutoff`, `/act/extractor` y `/act/alarm` respectivamente. El código implementa manejadores CoAP. La seguridad criptográfica extremo a extremo, el rol de la BeaglePlay y el control distribuido **aún necesitan prueba de integración**. No se deben utilizar para controlar instalaciones de gas real.
 
-## 3. Los tres nodos de campo
+## 5. Lógica de mitigación
 
-Todos son **ESP32-C6** con el mismo stack (OpenThread + CoAP + CBOR) y difieren en sensores,
-actuadores y lógica.
+**N1:** el firmware supone relé activo con GPIO4 LOW (modo que debe medirse en el relé físico). La simulación LED verde/rojo indica contacto NO/NC de un relé alimentado; **no demuestra el cierre mecánico de una válvula**. Si se corta toda alimentación, los dos pilotos se apagan; por eso esta señalización no es fail-safe por sí misma.
 
-### Nodo 1 — Tren de Gas ([firmware](../firmware/nodo1_tren_gas/))
-- **Sensor:** MQ-6 (CH₄/GLP) en GPIO2.
-- **Actuador:** relé → electroválvula **NC** en GPIO4.
-- **Recurso:** `/act/cutoff`.
-- **Acción:** ante fuga, **desenergiza el relé** y el resorte de la válvula NC corta el gas en < 1 s.
+**N2:** el código define alerta CO índice ≥15, extractor ON ≥18, apagado ≤12, alerta térmica a 60 °C; se deben comprobar físicamente umbrales e histéresis. Una falla de sensor debe forzar salida segura, según el diseño.
 
-### Nodo 2 — Horno / Chimenea ([firmware](../firmware/nodo2_horno/))
-- **Sensores:** MQ-7 (CO) en GPIO3 + **BMP180 (GY-68)** (temperatura) por I²C (GPIO6/GPIO7).
-- **Actuador:** relé → extractor en GPIO5.
-- **Recurso:** `/act/extractor`.
-- **Acción:** ante CO alto o sobretemperatura, enciende el extractor (con histéresis).
+**N3:** el código define alarma índice CO ≥45, apagado ≤30, o falla ADC/plausibilidad; bit de alarma local se combina con comando remoto. LED y buzzer destellan cada 150 ms cuando el estado es ON. Se observó **falla al retirar sensor**, aviso audible/visual y recuperación al reconectarlo. El índice normalizado es una transformación de voltaje, no un dato calibrado de CO en ppm.
 
-### Nodo 3 — Pasillo / Baliza ([firmware](../firmware/nodo3_pasillo/))
-- **Sensor:** MQ-7 (CO zona respirable) en GPIO3.
-- **Actuadores:** buzzer en GPIO10 + baliza LED en GPIO11 (parpadeo de emergencia).
-- **Recurso:** `/act/alarm`.
-- **Acción:** activa la baliza por orden de la central **o** por CO local. Opera además como
-  router Thread de respaldo.
+**Prioridad global:** un escenario de fuga combustible debe bloquear extractores no aptos. Si coexisten anomalías, se necesita diseño y ensayo de arbitraje central para evitar comandos inseguros. **No declarar esta prioridad como ya probada.**
 
----
+## 6. Interfaces de usuarios no expertos (pendiente de integración)
 
-## 4. Recursos CoAP del sistema
+El entregable prevé un primer arranque con portal local, identificación de zonas, umbrales, visualización de nodos/alertas y procedimiento físico de restauración. Se documenta el flujo de usuario en [MANUAL_USUARIO.md](MANUAL_USUARIO.md), señalado como **especificación para validación**, no funcionalidad completada.
 
-| Recurso | Nodo | Método | Descripción |
-|---------|------|--------|-------------|
-| `/env/air` | todos | GET | Telemetría del nodo (CBOR) |
-| `/act/cutoff` | Nodo 1 | PUT CON | Corte / reposición de gas |
-| `/act/extractor` | Nodo 2 | PUT CON | Encendido / apagado del extractor |
-| `/act/alarm` | Nodo 3 | PUT CON | Activación / desactivación de la baliza |
+## 7. Limitaciones y pruebas
 
-Todos los PUT son **idempotentes**: repetir la misma orden deja el mismo estado, sin
-conmutaciones erráticas (importante en radio, donde los mensajes se reenvían).
-
-### Formato CBOR de `/env/air` por nodo
-
-| Nodo | Claves | Significado |
-|------|--------|-------------|
-| 1 | `{t,g,v,f}` | tipo, gas 0–100, válvula (0/1), falla |
-| 2 | `{t,c,T,h,x,f}` | tipo, CO 0–100, temp °C, humedad %, extractor (0/1), falla |
-| 3 | `{t,c,a,f}` | tipo, CO 0–100, baliza (0/1), falla |
-
----
-
-## 5. Escenarios de control (resumen)
-
-- **Escenario A — Fuga CH₄/GLP (Nodo 1):** cerrar `/act/cutoff` + activar `/act/alarm`. **NO** extractor.
-- **Escenario B — CO alto (Nodo 2/3):** activar `/act/extractor` al 100% + `/act/alarm` si supera el umbral crítico.
-- **Escenario C — Sobretemperatura (BMP180 del Nodo 2):** alerta + extracción.
-- **Fail-Safe inverso:** sonda caída (`5.03` a 60 s) o nodo muerto (timeout 93 s) → estado seguro.
-
-Ver el detalle de requisitos en [`REQUERIMIENTOS.md`](REQUERIMIENTOS.md) y las pruebas en
-[`MATRIZ_DE_VERIFICACION.md`](MATRIZ_DE_VERIFICACION.md).
+- MQ-7 requiere procedimiento de calentamiento/calibración; MOX no es detector industrial certificado y reacciona a sustancias adicionales.
+- No usar fuentes reales de gas combustible ni generar CO para demostrar el prototipo en un entorno no controlado. Preferir simulación de señal o banco supervisado sin gases peligrosos.
+- Medir consumo real de buzzer y verificar que GPIO10 sea una **entrada de control**, no la fuente directa de 5 V si excede capacidad del GPIO.
+- BeaglePlay/OTBR, C++17, instrumentación, web y carcasas se incorporarán con evidencias de compañeros.
+- Consultar trazabilidad de [REQUERIMIENTOS.md](REQUERIMIENTOS.md) y [MATRIZ_DE_VERIFICACION.md](MATRIZ_DE_VERIFICACION.md).

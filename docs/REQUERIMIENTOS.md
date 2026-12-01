@@ -1,40 +1,55 @@
-# Análisis de Requerimientos — Seguridad de Combustión Industrial
+# Análisis de requerimientos — Seguridad de Combustión Industrial
 
-Sistema adaptado a hornos (cerámica/vidrio/metales) y cuartos de calderas a gas natural (CH₄) o GLP.
+**Corte:** 30/11/2026. Estos son los requerimientos de la **versión final académica**. Las métricas son **criterios de aceptación propuestos**, no resultados logrados. RF-XX = funcional, RNF-XX = no funcional.
 
----
+## 1. Requerimientos funcionales
 
-## Requerimientos Funcionales (RF)
+| ID | Requerimiento | Criterio verificable y alcance | Estado documental |
+|---|---|---|---|
+| RF-01 | Bring-up de BeaglePlay | En ausencia de configuración, crear portal local de instalación sin consola; definir zonas, red y parámetros; registrar tiempo | Pendiente implementación/evidencia BeaglePlay |
+| RF-02 | Factory reset | Mantener botón USR ≥5 s, borrar configuración apropiada y regresar a bring-up, con señal visual y prueba posterior | Pendiente BeaglePlay |
+| RF-03 | SBC–microcontroladores/Thread | OTBR con RCP, comunicación IPv6 con ≥1 ESP32-C6, y prueba de intercambio real con tres nodos | Anuncios aislados N3 observados; integración pendiente |
+| RF-04 | Sensado y telemetría | N1 índice sensor MQ, N2 MQ-7+BMP180 temperatura, N3 MQ-7, lectura ADC/I²C, `GET /env/air` y registros trazables | Firmware presente; lectura local N3 observada; demás por verificar |
+| RF-05 | Acción diferenciada | N1 relé + LEDs **simulan** válvula, N2 extractor, N3 aviso; simulación eléctrica ante fuga y CO sin atmósfera peligrosa | Simulación N1 cableada y bajo revisión; N3 alarma local observada; integración pendiente |
+| RF-06 | Falla, frescura y fail-safe | Sensor inválido, edad de trama Max-Age 60 s, timeout nodo 93 s según especificación; verificar reacción central y local por separado | **Subcaso** desconexión local N3 observado; temporizaciones/red pendientes |
+| RF-07 | Autonomía | Ejecutar acción de seguridad local y probar independencia al apagar la BeaglePlay | Lógica presente en firmware; prueba integrada pendiente |
+| RF-08 | UI + señalización | 5 LEDs centrales y seguimiento web, alarmas, información de zonas y estado verificables por operador no experto | Pendiente evidencia BeaglePlay |
+| RF-09 | Instrumentación soft | CPU, RSS/VmSize, estado de UART/RCP, `/proc`/`/sys`, interfaces RX/TX, puertos UDP6 y mediciones reproducibles | Pendiente evidencia BeaglePlay |
+| RF-10 | Seguridad en mensajes | Rechazar mensajes de actuación no autenticados y registrar intento; DTLS/HMAC según arquitectura | Pendiente integración/pruebas |
+| RF-11 | Estado de alarma local del Nodo 3 | Ante ADC inválido, LED y buzzer activados; tras recuperar señal válida, desactivar si no hay condición remota/local | **Observado en banco 30/11**; falta verificador independiente |
+| RF-12 | Simulación de electroválvula en N1 | LED verde indica contacto NO (relé activado), rojo NC (relé desactivado); no reportar solenoide física | Contactos y resistencia del LED revisados; actuación aún no demostrada |
 
-| ID | Nombre | Descripción |
-|----|--------|-------------|
-| **RF-01** | Asistente de Bring-up inicial | Si no existe `/etc/tunnelsafe/config.conf`, la BeaglePlay inicia en modo AP Wi-Fi (`hostapd` + `dnsmasq`) y sirve un portal web de configuración (Wi-Fi local, nombres de zonas y umbrales de CH₄, CO y temperatura) sin consola/SSH. |
-| **RF-02** | Restauración de fábrica | Manteniendo el botón USR ≥ 5.0 s (vía `libgpiod`), borra la configuración, ejecuta `ot factoryreset` en el RCP, parpadea LEDs y reinicia en Bring-up. |
-| **RF-03** | Comunicación Host-RCP y malla Thread | La BeaglePlay se comunica por UART/USB (Spinel) con el RCP 802.15.4 vía `otbr-agent`, formando malla Thread en Canal 25 a +20 dBm con IPv6/SLAAC y persistencia por ML-EID. |
-| **RF-04** | Monitoreo atmosférico por eventos | Los nodos muestrean CH₄/GLP, CO, temperatura, humedad y VOC (`/env/air`), aplican plausibilidad local y notifican por CoAP Observe con CBOR (< 52 bytes). |
-| **RF-05** | Control diferenciado e idempotente | Accionar electroválvula NC (`/act/cutoff`), extractores (`/act/extractor`) y balizas (`/act/alarm`) por CoAP PUT CON idempotente, **diferenciando** fuga de combustible (corte + evacuación, sin extractor) de combustión incompleta (extracción al 100%). |
-| **RF-06** | Contrato de frescura y fail-safe inverso | `/env/air` incluye Max-Age dinámico (60 s). Ante desconexión de sonda o fallo de plausibilidad (`5.03` a los 60 s) o caída de nodo (timeout a los 93 s), la central pasa a estado seguro (corte de gas / ventilación) y emite alarma de mantenimiento. |
-| **RF-07** | Autonomía local sin pasarela | Si la BeaglePlay pierde Wi-Fi o se apaga, los nodos mantienen el enrutamiento interno y ejecutan localmente el cierre de electroválvula o el encendido de extractores ante niveles críticos. |
-| **RF-08** | Interfaz web y señalización LED | El demonio C/C++17 sirve una interfaz web ligera (lecturas en tiempo real, estado de nodos, control manual de actuadores, historial) sincronizada con los 5 LEDs físicos. |
-| **RF-09** | Instrumentación del sistema | Recolectar y exponer desde `/proc` y `/sys`: uso de CPU, RAM (RSS/VmSize), bytes RX/TX en `wpan0` y `wlan0`, puertos UDP6 activos y estado del descriptor UART del RCP. |
-| **RF-10** | Autenticación e integridad de paquetes | Todos los mensajes CoAP (telemetría y actuación) deben estar autenticados/cifrados (DTLS 1.2 o firma HMAC-SHA256) para rechazar paquetes inyectados o suplantados. |
+## 2. Requerimientos no funcionales
 
----
+| ID | Indicador/criterio de aceptación | Evidencia necesaria |
+|---|---|---|
+| RNF-01 | Demonio Linux compilado C/C++17, objetivo <15 MB RSS, <10 % CPU estable, Valgrind sin pérdidas definitivas | Compilación, `/proc`, `top`/`ps`, Valgrind/perf/strace y procedimiento |
+| RNF-02 | Enlaces RF objetivo RSSI >−70 dBm, PER <1 %, latencia OTBR <100 ms (condiciones especificadas) | medición de señales, capturas e identificación del escenario |
+| RNF-03 | Reconvergencia Thread objetivo ≤8 s con nodo router caído | topología con ruta alternativa, cronómetro y `ot-ctl`/logs |
+| RNF-04 | Bring-up para no experto objetivo <3 min sin terminal | usuario externo, manual, cronometraje y evidencia visual |
+| RNF-05 | Baquelitas estables, cableado protegido y carcasa prototipo con acceso USB/reset y ventilación de sensores | fotografías y lista de inspección |
+| RNF-06 | Seguridad eléctrica de banco: ninguna señal GPIO >3,3 V, ausencia de corto, etapas de salida dentro de corriente/tensión nominal | multímetro, foto de conexiones y registro de revisión |
+| RNF-07 | Trazabilidad y reproducibilidad: cada prueba con autor, verificador distinto, fecha, herramienta y archivo de evidencia | matriz y registros firmados |
 
-## Requerimientos No Funcionales (RNF)
+## 3. Criterios comunes de validación
 
-| ID | Categoría | Especificación cuantitativa |
-|----|-----------|-----------------------------|
-| **RNF-01** | Eficiencia de recursos | Demonio en C/C++17: < 15 MB RAM (RSS), < 10% CPU en estado estable, 0 fugas (Valgrind). |
-| **RNF-02** | Desempeño RF y latencia | RSSI > −70 dBm, PER < 1% a ~15 m (8–10 m entre estructuras metálicas); latencia pasarela OTBR < 100 ms. |
-| **RNF-03** | Resiliencia / autorrecuperación | Ante caída de un nodo router intermedio, la malla reconverge la ruta en ≤ 8.0 s. |
-| **RNF-04** | Usabilidad para no expertos | Bring-up completo (encender → primer nodo en el panel) en < 3 min, sin terminal. |
-| **RNF-05** | Integración mecánica | Ensamblaje sobre baquelita FR-4 con borneras de tornillo (sin protoboard), carcasa PETG/ABS con ventilación sobre sensores, acceso al botón USR y LEDs visibles. |
+- **Diseñado** no equivale a **implementado**; **mensaje serial** no equivale a **sensor calibrado**; **anuncio Thread** no equivale a **malla integrada**.
+- Índices de CO/gas 0–100 en la aplicación no corresponden a ppm ni a porcentajes volumétricos.
+- El BMP180 mide temperatura/presión, **no humedad**; `h=0` en CBOR es reserva de formato, no lectura.
+- N1 **no tiene electroválvula**: sus LEDs simulan estados del relé. La seguridad industrial no queda validada.
+- N3 tiene LED convencional (no estrella). La adaptación eléctrica del buzzer de 5 V debe verificarse, aunque se haya observado sonido.
+- La implementación BeaglePlay que aporten compañeros deberá revisarse antes de marcar RF-01/02/03/08/09 como cumplidos.
 
----
+## 4. Relación con la rúbrica
 
-## Reglas de seguridad (lógica de control diferenciado)
+| Exigencia | RF/RNF | Pruebas |
+|---|---|---|
+| SBC–MCU | RF-03, RF-07 | PV-06, PV-07, PV-12 |
+| Sensado/actuación | RF-04, RF-05, RF-11, RF-12 | PV-03, PV-04A/B, PV-11, PV-13 |
+| Bring-up / reset | RF-01, RF-02, RNF-04 | PV-01, PV-02 |
+| Interfaz / carcasa | RF-08, RNF-05 | PV-08, PV-14 |
+| Instrumentación | RF-09, RNF-01 | PV-09 |
+| Seguridad de mensajes | RF-10 | PV-10 |
+| Verificación cruzada | RNF-07 | Todas |
 
-- **Escenario A — Fuga de CH₄/GLP (Nodo 1):** cerrar `/act/cutoff` (desenergizar relé → la válvula NC cierra por resorte), activar `/act/alarm` (Nodo 3). **NO** encender extractor.
-- **Escenario B — CO alto (Nodo 2/3):** activar `/act/extractor` al 100% + `/act/alarm` si el CO supera el umbral crítico.
-- **Escenario C — Sobretemperatura (BMP180 del Nodo 2):** alerta preventiva + extracción si supera el umbral térmico.
+La matriz detallada está en [MATRIZ_DE_VERIFICACION.md](MATRIZ_DE_VERIFICACION.md).

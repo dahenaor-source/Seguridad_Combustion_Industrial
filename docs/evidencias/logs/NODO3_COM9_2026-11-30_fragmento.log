@@ -1,0 +1,16 @@
+# Extractos literales del texto de consola compartido en conversación, 30-11-2026.
+# No incluye un volcado completo del puerto ni checksum/fecha del archivo original.
+# Python 3.11.0 / pyserial 3.5 / Miniterm COM9 115200
+--- Miniterm on COM9  115200,8,N,1 ---
+I (300519) nodo3_pasillo: CO=7.0% baliza=OFF (rem=0 loc=0) falla=0
+I (330519) nodo3_pasillo: CO=6.8% baliza=OFF (rem=0 loc=0) falla=0
+I(544719) OPENTHREAD:[I] Mle-----------: Send Announce on channel 13
+W (550519) nodo3_pasillo: MQ-7 implausible (0 mV) -> posible sonda desconectada
+W (550519) nodo3_pasillo: BALIZA ACTIVADA (remota=0 local=1)
+I (550519) nodo3_pasillo: CO=9.3% baliza=ON (rem=0 loc=1) falla=1
+W (551519) nodo3_pasillo: MQ-7 implausible (0 mV) -> posible sonda desconectada
+W (559519) nodo3_pasillo: MQ-7 implausible (9 mV) -> posible sonda desconectada
+I (560519) nodo3_pasillo: Baliza apagada (sin condicion de alarma)
+I(565969) OPENTHREAD:[I] Mle-----------: Send Announce on channel 14
+I (570519) nodo3_pasillo: CO=9.6% baliza=OFF (rem=0 loc=0) falla=0
+# El usuario aclaró: la baliza se apagó porque reconectó el sensor MQ-7.

@@ -1,53 +1,37 @@
-# Selección de Canal de la Malla Thread
+# Gestión de canal Thread — Seguridad de Combustión Industrial
 
-## ¿Por qué el Canal 25?
+**Versión 30/11/2026.** La implementación ESP32-C6 presente en el repo fija **canal 25 (2475 MHz)** durante desarrollo mediante `otLinkSetChannel(ot, 25)`. La BeaglePlay todavía **no ha demostrado** un servicio de selección automática ni una red integrada con los tres nodos.
 
-Thread opera sobre **IEEE 802.15.4 en la banda de 2.4 GHz**, la misma que usa el Wi-Fi. Como
-ambos comparten espectro, se pueden interferir. Los canales 802.15.4 **15, 20, 25 y 26** caen
-en los huecos entre los canales Wi-Fi típicos (1, 6, 11); el **Canal 25 (2475 MHz)** queda en
-una banda de guarda con poca interferencia Wi-Fi.
+## 1. Por qué canal 25 en banco
 
-Por eso, durante el desarrollo, los tres nodos arrancan fijando el Canal 25
-(`otLinkSetChannel(ot, 25)`). Es una elección **estática y conservadora** que funciona bien en
-la mayoría de entornos.
+Thread usa IEEE 802.15.4 a 2,4 GHz y puede compartir espectro con Wi-Fi. Elegir canal 25 como valor inicial facilita reproducir pruebas y disminuir, según el entorno, interferencias de algunas redes Wi-Fi. La calidad real del enlace **depende de una exploración del espacio RF** y no puede garantizarse por el número de canal.
 
----
+## 2. Diferencia entre anuncios y red establecida
 
-## Mejora planificada: selección automática de canal (Energy Scan en la BeaglePlay)
+Durante el ensayo Windows del Nodo 3 se observaron mensajes de OpenThread `Send Advertisement`, `Sent IPv6 UDP msg` y `Send Announce on channel 13/14`. Estas líneas indican actividad de protocolo, pero **no demuestran que el canal operativo del nodo haya pasado a 13/14**, ni que exista enlace con BeaglePlay. Para demostrar comunicación se requiere conocer estado de rol, dataset activo, vecinos, contadores y un intercambio de datos con destino.
 
-En vez de fijar siempre el Canal 25, el sistema puede **elegir automáticamente el mejor canal**
-según la interferencia real del lugar. La decisión de diseño adoptada es:
+## 3. Selección dinámica — diseño pendiente
 
-> **La BeaglePlay (Border Router) se encarga de buscar el mejor canal** y forma la red Thread en
-> él. Los nodos ESP32-C6 **no eligen canal por su cuenta**: se unen a la red que la central creó.
+La arquitectura propone que **una sola entidad coordinadora (la central/Border Router)** mida la energía en canales compatibles, seleccione un canal apropiado y distribuya el dataset Thread. Los ESP32-C6 deben unirse mediante un proceso de commissioning válido y mantener la misma red/canal. No debe permitirse que cada nodo seleccione un canal arbitrario de manera independiente.
 
-### ¿Por qué lo decide la central y no cada nodo?
+Pasos futuros de verificación:
 
-En una malla, **todos los dispositivos deben estar en el mismo canal** para comunicarse. Si cada
-ESP32 escogiera un canal distinto, quedarían aislados y no formarían red. Por eso **un solo
-dispositivo decide** —la BeaglePlay, que es quien crea la red— y los demás se unen por
-descubrimiento (*commissioning* de Thread).
+1. Registrar parámetros de BeaglePlay/OTBR y el RCP real; verificar soporte de scan/Spinel.
+2. Ejecutar Energy Scan con la herramienta disponible en ese hardware, registrar tabla por canal y decidir criterio de selección.
+3. Crear dataset de red en Border Router y comisionar los tres nodos.
+4. Registrar `ot-ctl state`, vecinos/ruta, IPv6 y paquetes de `/env/air` desde SBC.
+5. Forzar caída de un router **con una topología que tenga ruta alternativa** y medir reconvergencia.
+6. Registrar resultados e instrumentos en PV-06/PV-12.
 
-### Cómo funcionará (Energy Scan)
+## 4. Estado de validación
 
-1. Al arrancar, antes de formar la red, la BeaglePlay ejecuta un **Energy Scan**: mide el nivel
-   de energía/ruido RF en cada canal del rango 802.15.4 (11–26).
-2. Elige el canal con **menor energía** (menos interferencia).
-3. Forma la red Thread en ese canal y publica el *dataset* de red.
-4. Los nodos ESP32-C6 se comisionan a esa red (sin canal fijo en su código) y adoptan el canal
-   elegido por la central.
+| Prueba | Estado |
+|---|---|
+| Código de nodo con canal inicial 25 | Presente en repositorio |
+| Actividad OpenThread de Nodo 3 por serial | Observada el 30/11 |
+| Confirmación de enlace 3 nodos ↔ BeaglePlay | Pendiente |
+| Energy Scan automático de BeaglePlay | Pendiente |
+| Convergencia ≤8 s bajo topología redundante | Pendiente |
+| Tráfico CoAP autenticado y cifrado | Pendiente |
 
-En OpenThread esto se apoya en las APIs:
-- `otLinkEnergyScan()` — barrido de energía por canal (el que usa la central para decidir).
-- `otLinkActiveScan()` — descubrimiento de redes existentes (el que usan los nodos para unirse).
-
-### Estado
-
-- **Ahora:** canal fijo (25) en los tres nodos, para desarrollo y pruebas sin la central.
-- **Planificado:** Energy Scan en el demonio de la BeaglePlay; los nodos pasarán a comisionarse
-  a la red de la central en lugar de fijar el canal. Esto se implementará junto con el demonio
-  central.
-
-> Nota para la sustentación: la pregunta "¿pueden elegir el mejor canal?" se responde **sí**, con
-> el matiz clave de que el canal lo decide **un** dispositivo (la central), no cada nodo por
-> separado, porque la malla exige que todos coincidan en el mismo canal.
+**No marcar como completado** el proceso de red sin los logs de intercambio real, versión de software, fecha, topología y firma del verificador independiente.
