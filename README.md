@@ -20,14 +20,14 @@ Los recintos industriales con equipos a gas pueden presentar riesgos distintos: 
 |---|---|---|---|
 | **Nodo 1 — tren de gas** | Sensor etiquetado en firmware como **MQ-6**; relé + **LED verde/rojo** como simulación de válvula (no existe electroválvula real) | AO→GPIO2, relé IN→GPIO4 | Inspección y mediciones eléctricas parciales; **energización funcional del relé no validada aquí** |
 | **Nodo 2 — horno/chimenea** | MQ-7 CO + **BMP180 GY-68** (temperatura/presión, no humedad) + relé/extractor | GPIO3, I²C GPIO6/7, relé GPIO5 | Firmware presente; README informa pruebas previas, pero **evidencia física actual del equipo pendiente de adjuntar** |
-| **Nodo 3 — pasillo** | MQ-7 CO + buzzer + **LED convencional** con resistencia limitadora; **no LED estrella** | GPIO3, GPIO10, GPIO11 | **Prueba local observada**: USB serie COM9, detección de desconexión, baliza ON y recuperación |
+| **Nodo 3 — pasillo** | MQ-7 CO + buzzer + **LED convencional** con resistencia limitadora; **no LED estrella** | GPIO3, GPIO10, GPIO11 | **Prueba local observada**: monitor USB-serie a 115200 baudios, detección de desconexión, baliza ON y recuperación |
 | **Central** | BeaglePlay + LEDs/panel web previstos | A confirmar con implementación | **Pendiente de compañeros** |
 
 > **Identidad del sensor Nodo 1:** el BOM original decía MQ-4, mientras el firmware y README dicen MQ-6. Se debe fotografiar/leer la referencia física y resolverla antes de asegurar compatibilidad o calibración.
 
 ## 3. Estado real frente a lo implementado
 
-**Evidencia observada en Nodo 3:** Windows reconoció CH343 **COM9**; `pyserial` a **115200 baudios** mostró `nodo3_pasillo` y anuncios OpenThread; se observó `CO=7.0%` y `6.8%` con `falla=0`, luego `MQ-7 implausible (0 mV)`, `baliza=ON`, `falla=1`, con buzzer y LED actuando; al reconectar el sensor, `baliza=OFF`, `falla=0`. Esto **no** demuestra calibración a ppm, enlace multihop ni integración con BeaglePlay.
+**Evidencia observada en Nodo 3:** un monitor serie USB a **115200 baudios** mostró `nodo3_pasillo` y anuncios OpenThread; se observó `CO=7.0%` y `6.8%` con `falla=0`, luego `MQ-7 implausible (0 mV)`, `baliza=ON`, `falla=1`, con buzzer y LED actuando; al reconectar el sensor, `baliza=OFF`, `falla=0`. Esto **no** demuestra calibración a ppm, enlace multihop ni integración con BeaglePlay.
 
 **Evidencia parcial Nodo 1:** continuidad de tierras y alimentación, contactos COM–NC/COM–NO del relé en reposo, resistencia de 330 Ω y retorno a GND de LED rojo, conexiones de L7805ACV y condensadores. La salida +5 V midió **≈35 Ω a GND** con todo soldado; su origen no está aislado. No equivale a autorización de energizar.
 
@@ -46,16 +46,18 @@ Los recintos industriales con equipos a gas pueden presentar riesgos distintos: 
 | [docs/ia/RESULTADOS_CHATS.md](docs/ia/RESULTADOS_CHATS.md) | Resultados de interacciones de IA verificadas o pendientes |
 | [docs/PLAN_ENTREGA.md](docs/PLAN_ENTREGA.md) | Entrega de documentos 01/12 y demostración 04/12 |
 | [docs/GUIA_VIDEO.md](docs/GUIA_VIDEO.md) | Guion y tomas del video explicativo (pendiente) |
-| [docs/INSTRUCCIONES_SUBIDA_GITHUB.md](docs/INSTRUCCIONES_SUBIDA_GITHUB.md) | Aplicar documentación desde Windows sin modificar firmware |
+| [docs/INSTRUCCIONES_SUBIDA_GITHUB.md](docs/INSTRUCCIONES_SUBIDA_GITHUB.md) | Flujo Git reproducible en GNU/Linux sin modificar firmware |
 | [docs/REGISTRO_INTEGRACION_BEAGLEPLAY.md](docs/REGISTRO_INTEGRACION_BEAGLEPLAY.md) | Hoja para las pruebas de la central a incorporar por compañeros |
 | [docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md](docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md) | Medidas reportadas de Nodo 1 |
-| [docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md](docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) | Registros de COM9 y alarma local |
+| [docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md](docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) | Registro histórico del monitor serie y alarma local (con procedencia original conservada) |
 | [docs/evidencias/INDICE_FOTOGRAFIAS.md](docs/evidencias/INDICE_FOTOGRAFIAS.md) | Espacios para fotografías del montaje y funcionamiento |
-| [docs/GUIA_COMPILACION.md](docs/GUIA_COMPILACION.md) | Windows/Ubuntu, monitor, compilación y flasheo |
+| [docs/GUIA_COMPILACION.md](docs/GUIA_COMPILACION.md) | Ubuntu GNU/Linux: compilación, flasheo, monitor y diagnóstico |
 | [docs/CANALES.md](docs/CANALES.md) | Decisión sobre canal Thread (archivo existente, sin cambios) |
 | [firmware/nodo1_tren_gas/README.md](firmware/nodo1_tren_gas/README.md) | Ficha técnica Nodo 1 |
 | [firmware/nodo2_horno/README.md](firmware/nodo2_horno/README.md) | Ficha técnica Nodo 2 |
 | [firmware/nodo3_pasillo/README.md](firmware/nodo3_pasillo/README.md) | Ficha técnica Nodo 3 |
+
+**Nota de trazabilidad:** la primera prueba serial documentada del Nodo 3 se realizó desde un computador de desarrollo externo a Linux. Su entorno real se conserva únicamente en el registro histórico de evidencias; no se declara una prueba de compilación o flasheo ejecutada en Linux sin haberla repetido.
 
 ## 5. Cómo ejecutar el firmware
 

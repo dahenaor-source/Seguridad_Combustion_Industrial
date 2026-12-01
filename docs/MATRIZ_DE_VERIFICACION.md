@@ -27,7 +27,7 @@ El responsable de verificación debe ser distinto del de implementación. En pru
 | PV-08 | RF-08, RNF-05 | Sistema: 5 LEDs de BeaglePlay + web y carcasas; comparar estados | Estado coherente; caja estable; interfaz accesible sin terminal | navegador, DevTools, fotografía, checklist | I3 | I1 | **PEND** BeaglePlay/carcasa |
 | PV-09 | RF-09, RNF-01 | Sistema: demonio Linux 30 min; CPU/RSS/RX/TX/puertos, memoria | Metas de la especificación: <15MB RSS, <10% CPU, pérdidas definitivas 0B (si viable) | `/proc`, `/sys`, `ss`, `ip -s`, `perf`, `strace`, Valgrind | I1 | I3 | **PEND** BeaglePlay |
 | PV-10 | RF-10 | Integración: orden CoAP no autorizada o alterada | Rechazo sin alterar salida; registro en bitácora | cliente CoAP de prueba, Wireshark, logs | I2 | I3 | **PEND** autenticación |
-| PV-11 | RF-11 | **Banco N3:** observar serie COM9; sin lectura válida MQ-7 activar alarma local; reconectar con fuente desconectada y observar recuperación | Mensajes `falla=1` + `baliza=ON`, LED/buzzer activos; retorno `falla=0` + `baliza=OFF` | pyserial/miniterm 115200, consola aportada, observación física | I2 | I1 | **OBS-P**, secuencia observada 30/11; ver [registro](evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) |
+| PV-11 | RF-11 | **Banco N3:** observar consola serial USB; sin lectura válida MQ-7 activar alarma local; reconectar con fuente desconectada y observar recuperación | Mensajes `falla=1` + `baliza=ON`, LED/buzzer activos; retorno `falla=0` + `baliza=OFF` | monitor serial 115200, registro de consola aportado, observación física | I2 | I1 | **OBS-P**, secuencia observada 30/11; ver [registro](evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) |
 | PV-12 | RF-03 | Integración SBC–MCU: BeaglePlay intercambia telemetría y comandos CoAP con los 3 ESP32 | petición/respuesta capturada y salida física sincronizada | `tcpdump`, `ot-ctl`, `coap-client`, logs central | I1/I2 | I3 | **PEND** BeaglePlay |
 | PV-13 | RF-12, RNF-06 | **Banco N1:** revisión alimentaciones, relé en reposo, LED rojo, L7805ACV | Contactos COM–NC cerrados, COM–NO abiertos, resistores nominales, ausencia de conexión 5V→3V3; confirmar OUT≈5 V **antes** de conectar cargas | multímetro, inspección y foto | I3 | I2 | **OBS-P parcial**, **sin autorización de energización**; ver [registro](evidencias/NODO1_DIAGNOSTICO_2026-11-30.md) |
 | PV-14 | RNF-05/06 | Inspección mecánica y eléctrica final de 3 nodos; verificar estabilidad y encapsulado | sin contactos sueltos, caja, fijaciones, ventilación, acceso USB/reset, tolerancias eléctricas | multímetro, foto, inspección cruzada | I3 | I1 | **PEND** |
@@ -59,7 +59,7 @@ El responsable de verificación debe ser distinto del de implementación. En pru
 
 ### Nodo 3 — ensayo serial y desconexión (30/11)
 
-- **COM9**, USB CH343, 115200 baudios, Windows, Python 3.11 + pyserial 3.5.
+- **115200 baudios por interfaz USB-serie CH343** en registro histórico; plataforma y puerto originales conservados en el archivo de evidencia. Repetición bajo Linux pendiente de registrar.
 - Estado normal: `CO=7.0%`, luego `CO=6.8%`, `baliza=OFF (rem=0 loc=0) falla=0`.
 - Con MQ-7 retirado: `MQ-7 implausible (0 mV)`, `BALIZA ACTIVADA (remota=0 local=1)`, `falla=1` y el equipo observó luz y sonido.
 - Tras reconexión del MQ-7: `baliza=OFF`, `falla=0`; el usuario confirmó explícitamente que el apagado siguió a la reconexión.

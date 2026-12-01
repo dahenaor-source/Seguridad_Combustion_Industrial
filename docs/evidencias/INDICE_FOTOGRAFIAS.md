@@ -26,7 +26,7 @@ El equipo suministró nueve imágenes en el mensaje de documentación del 30/11.
 | `F06_nodo2_funcionamiento.jpg` | Extractor en funcionamiento | Acción del actuador si captura/registro coincide | Pendiente |
 | `F07_nodo3_frontal.jpg` | Vista de N3 | Sensor, LED convencional, buzzer y USB | Pendiente |
 | `F08_nodo3_alarma.jpg` | LED de N3 encendido durante falla | Correlación visual con `falla=1`, si capturado al mismo tiempo | Pendiente |
-| `F09_monitor_serial_nodo3.png` | Captura de Windows COM9 | Logs de detección/reconexión, OpenThread | Pendiente |
+| `F09_monitor_serial_nodo3.png` | Captura del monitor serie (entorno histórico indicado en registro) | Logs de detección/reconexión, OpenThread | Pendiente |
 
 **No se asignó ciegamente una de las nueve imágenes a una figura**: el editor final debe ver cada imagen, confirmar nodo/fecha/estado y sustituir los archivos sugeridos por los reales. Si alguna imagen muestra un paso diferente, renombrarla y corregir pie de figura. Una foto de un nodo encendido **no** demuestra datos válidos de sensor ni comunicación entre equipos.
 

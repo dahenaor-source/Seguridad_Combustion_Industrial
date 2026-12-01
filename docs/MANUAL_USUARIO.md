@@ -53,8 +53,8 @@ No seguir esta receta sobre hardware sin revisar: es una **especificación de ac
 
 | Síntoma | Comprobación sin peligros |
 |---|---|
-| PC no ve el Nodo 3 | Identificar CH343 COM9; revisar cable USB/driver y alimentación aislada |
-| `idf.py` no reconocido | Falta activar o instalar ESP-IDF; **pyserial solo monitoriza**, no flashea |
+| Linux no detecta el puerto de Nodo 3 | Revisar `/dev/serial/by-id/`, `dmesg`, el cable USB, los permisos y la alimentación aislada |
+| `idf.py` no encontrado | Activar el entorno con `. "$HOME/esp/esp-idf/export.sh"`; el monitor solo observa el firmware grabado |
 | `MQ-7 implausible (0 mV)` | Revisar sensor y divisor con fuentes apagadas; no interpretar índice CO como ppm |
 | LED N1 no enciende | Revisar 330 Ω, polaridad, continuidad del cátodo y COM/NC/NO con fuente apagada |
 | Nodo sin telemetría en web | Revisar BeaglePlay/OTBR/CoAP al integrarlos; anuncios RF no equivalen a enlace operativo |

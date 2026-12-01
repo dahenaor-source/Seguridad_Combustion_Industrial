@@ -1,53 +1,48 @@
-# Aplicación segura de la actualización documental en GitHub — Windows
+# Actualización segura de la documentación en Git (GNU/Linux)
 
-**Destino:** `dahenaor-source/Seguridad_Combustion_Industrial` (rama principal `main`). **Este paquete contiene documentación y una foto previa de N3; no contiene ni cambia archivos de firmware `.c`.**
+Repositorio: `dahenaor-source/Seguridad_Combustion_Industrial`, rama `main`.
 
-## 1. No sobrescribir trabajo reciente de compañeros
+**Estado:** el paquete de documentación original del 01/12 ya fue publicado en commit `0e2b081`. Este documento describe el flujo genérico para posteriores modificaciones y **no constituye evidencia de compilación o ejecución de firmware**.
 
-En PowerShell y con `git` disponible:
+## 1. Sincronizar sin perder cambios
 
-```powershell
-cd C:\Users\danie\Seguridad_Combustion_Industrial
+```bash
+cd "$HOME/Seguridad_Combustion_Industrial"  # adaptar a ubicación real
 git status --short
 git pull --ff-only origin main
 ```
 
-Si `git status` muestra cambios de compañeros o `git pull` falla, **detenerse** y revisar antes de copiar. No usar `git reset --hard`, `git push --force` ni `git clean -fd`.
+Si hay modificaciones locales o falla la actualización, revisar el conflicto: **no usar** `git reset --hard`, `git clean -fd` ni `git push --force`.
 
-## 2. Aplicar paquete (si está guardado en Descargas)
+## 2. Revisar qué archivos cambiaron
 
-```powershell
-# Estando en la raíz del repositorio, NO dentro de firmware/nodo3_pasillo:
-Expand-Archive -Path "$HOME\Downloads\TunnelSafe_Documentacion_2026-12-01.zip" -DestinationPath . -Force
-```
-
-Si se guardó en otra ruta, cambiar solo la ruta de `-Path`. Las rutas dentro del ZIP son relativas a raíz `README.md`, `docs/...` y `firmware/nodo*/README.md`.
-
-## 3. Revisar antes de confirmar
-
-```powershell
+```bash
 git status --short
 git diff --check
 git diff --stat
-git diff -- README.md firmware/nodo1_tren_gas/README.md firmware/nodo2_horno/README.md firmware/nodo3_pasillo/README.md
+git diff -- README.md docs/ firmware/nodo1_tren_gas/README.md \
+  firmware/nodo2_horno/README.md firmware/nodo3_pasillo/README.md
 ```
 
-Verificar que las contribuciones `.c`, CMake y demás archivos no se hayan modificado. Revisar los nombres de responsables y las fotos por incorporar antes de describir la entrega como completa.
+Los README y documentación pueden actualizarse sin modificar los `.c`, archivos CMake o `sdkconfig.defaults`. Conservar cualquier nueva contribución de compañeros.
 
-## 4. Publicar sin forzar
+## 3. Registrar cambios documentales y subirlos
 
-```powershell
-git add README.md docs/ firmware/nodo1_tren_gas/README.md firmware/nodo2_horno/README.md firmware/nodo3_pasillo/README.md
-git commit -m "Unificar README y documentar ensayos de N1 y N3"
+```bash
+git add README.md docs/ firmware/nodo1_tren_gas/README.md \
+  firmware/nodo2_horno/README.md firmware/nodo3_pasillo/README.md
+git diff --cached --check
+git diff --cached --stat
+git commit -m "docs: mantener documentacion Linux y pruebas verificables"
 git push origin main
+git status --short
 ```
 
-El `push` requiere permiso del usuario GitHub autenticado en Windows. La conexión que utilizó el asistente para revisar el repositorio tenía **solo lectura**, por lo que no pudo crear commits en GitHub por sí misma.
+**Advertencia:** solo ejecutar `git commit` si se han revisado todos los cambios preparados. Si `push` es rechazado porque compañeros actualizaron `main`, sincronizar e integrar sin forzar.
 
-## 5. Después de adjuntar fotos y central
+## 4. Incorporación de evidencias y BeaglePlay
 
-- Colocar fotografías en `docs/evidencias/fotos/` y corregir [índice](evidencias/INDICE_FOTOGRAFIAS.md) y pies de figura.
-- Registrar código BeaglePlay en la carpeta que decidan los compañeros, y enlazar rutas efectivamente existentes.
-- Rellenar [hoja de integración](REGISTRO_INTEGRACION_BEAGLEPLAY.md), [roles](ROLES_Y_APORTES.md) y firmas de [matriz](MATRIZ_DE_VERIFICACION.md).
-- Adjuntar los chats reales exportados y el video, no solo sus planes o resúmenes.
-- En pruebas cruzadas, verificar que quien implementa sea distinto de quien da visto bueno.
+- Conservar sin reescritura los logs históricos de los ensayos y su plataforma de origen.
+- Añadir fotos verificables en `docs/evidencias/fotos/` y actualizar los pies de figura.
+- Integrar código real de BeaglePlay y enlazar rutas verificadas en `docs/REGISTRO_INTEGRACION_BEAGLEPLAY.md`.
+- Registrar responsable que implementa y persona distinta que verifica en la matriz; completar roles, uso de IA y video final.

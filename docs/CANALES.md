@@ -8,7 +8,7 @@ Thread usa IEEE 802.15.4 a 2,4 GHz y puede compartir espectro con Wi-Fi. Elegir 
 
 ## 2. Diferencia entre anuncios y red establecida
 
-Durante el ensayo Windows del Nodo 3 se observaron mensajes de OpenThread `Send Advertisement`, `Sent IPv6 UDP msg` y `Send Announce on channel 13/14`. Estas líneas indican actividad de protocolo, pero **no demuestran que el canal operativo del nodo haya pasado a 13/14**, ni que exista enlace con BeaglePlay. Para demostrar comunicación se requiere conocer estado de rol, dataset activo, vecinos, contadores y un intercambio de datos con destino.
+Durante el ensayo serial previo del Nodo 3 se observaron mensajes de OpenThread `Send Advertisement`, `Sent IPv6 UDP msg` y `Send Announce on channel 13/14`. Estas líneas indican actividad de protocolo, pero **no demuestran que el canal operativo del nodo haya pasado a 13/14**, ni que exista enlace con BeaglePlay. Para demostrar comunicación se requiere conocer estado de rol, dataset activo, vecinos, contadores y un intercambio de datos con destino.
 
 ## 3. Selección dinámica — diseño pendiente
 

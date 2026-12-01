@@ -10,7 +10,7 @@
 | 00:35–01:15 | Diagramas + conexiones físicas | BeaglePlay Linux, 3 ESP32-C6, Thread/CoAP/CBOR; mencionar qué se integró realmente |
 | 01:15–02:05 | N1 | MQ combustible, GPIO2, relé GPIO4, LED verde/rojo **simulan** válvula; si aún no se validó, mostrar como «en pruebas» |
 | 02:05–02:45 | N2 | MQ-7 y BMP180 por I²C, salida de extractor, prueba segura con estímulo simulado |
-| 02:45–03:35 | N3 + consola COM9 | Lectura normal, alarma al desconectar sensor (hacerlo solo sin alimentación), LED y buzzer, retorno al reconectar; mostrar registro de log anterior y nueva repetición segura |
+| 02:45–03:35 | N3 + monitor serie | Lectura normal, alarma al desconectar sensor (hacerlo solo sin alimentación), LED y buzzer, retorno al reconectar; mostrar registro de log anterior y nueva repetición segura |
 | 03:35–04:35 | BeaglePlay / web / bring-up / reset | Demostrar solo cuando esté implementado; si falla, explicar bloqueo y evidencia real |
 | 04:35–05:15 | Instrumentación | RSS/CPU, interfaz red, puertos UDP y test de memoria con herramientas nativas |
 | 05:15–05:45 | Matriz, roles e IA | Presentar verificación cruzada y proceso de revisión del contenido generado por IA |
@@ -20,7 +20,7 @@
 - [ ] Plano conjunto rotulado de los tres nodos y la BeaglePlay (cuando esté integrada).
 - [ ] PCB Nodo 1 por delante/atrás, explicación de simulación de electroválvula con LEDs (no gas real).
 - [ ] Nodo 2 con sensor BMP180, relé y extractor (o aclaración de ausencia de prueba).
-- [ ] Nodo 3 con `COM9` en consola y luz/sonido de alarma.
+- [ ] Nodo 3 con salida serial observable en Linux (`/dev/ttyUSB*` o `/dev/ttyACM*`, según hardware) y luz/sonido de alarma. No presentar el registro histórico de otro sistema como prueba ejecutada bajo Linux.
 - [ ] Prueba de comunicación CoAP **real** desde BeaglePlay a un nodo (no usar solo anuncios OpenThread).
 - [ ] Bring-up con cronómetro y sin terminal; factory reset físico y nuevo asistente.
 - [ ] Panel web, cinco LEDs y métricas `/proc`, `/sys`, `ss`, tráfico RX/TX.

@@ -89,7 +89,7 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-Revisar [guía Windows/Ubuntu](../../docs/GUIA_COMPILACION.md); ajustar puerto real. Conservar archivo fuente `.c` y `CMakeLists` originales.
+Revisar [guía GNU/Linux](../../docs/GUIA_COMPILACION.md); identificar el puerto real. Conservar el archivo fuente `.c` y `CMakeLists` originales.
 
 ## 9. Seguridad y documentación
 

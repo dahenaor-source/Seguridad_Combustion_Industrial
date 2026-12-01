@@ -100,7 +100,7 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-En Windows usar la consola ESP-IDF y COM real; guía en [GUIA_COMPILACION.md](../../docs/GUIA_COMPILACION.md). **`git pull` no programa la placa**.
+En GNU/Linux usar el entorno ESP-IDF configurado y el puerto real `/dev/ttyUSB*` o `/dev/ttyACM*`; ver [GUIA_COMPILACION.md](../../docs/GUIA_COMPILACION.md). **`git pull` no programa la placa**.
 
 ## 9. Seguridad, limitaciones y documentación
 

@@ -4,7 +4,7 @@
 
 ## 1. Herramienta, mecanismos y propósitos
 
-Se utilizó asistencia conversacional mediante **ChatGPT (OpenAI)** en diversas etapas del trabajo académico: interpretación de rúbrica, adaptación conceptual de túneles a recintos de hornos/calderas, revisión de topología y lógica de riesgos, identificación de pines, generación/explicación de procedimientos eléctricos, guías de instalación y monitor serial Windows, análisis de mensajes del firmware, redacción y organización de documentación y matriz de verificación.
+Se utilizó asistencia conversacional mediante **ChatGPT (OpenAI)** en diversas etapas del trabajo académico: interpretación de rúbrica, adaptación conceptual de túneles a recintos de hornos/calderas, revisión de topología y lógica de riesgos, identificación de pines, generación/explicación de procedimientos eléctricos, guías de monitorización serial y entorno Linux, análisis de mensajes del firmware, redacción y organización de documentación y matriz de verificación.
 
 Según constancias del proyecto, también se consultaron asistentes conversacionales en otros pasos de montaje (por ejemplo, instrucciones de un regulador mostradas en una captura). **No se atribuye a un modelo específico la autoría total del código sin que el equipo verifique el historial de desarrollo.**
 
@@ -24,7 +24,7 @@ Según constancias del proyecto, también se consultaron asistentes conversacion
 | Relé N1 en reposo | Multímetro: COM–NC con continuidad y COM–NO abierto | Observado sin energización |
 | LED rojo N1 y resistencias | Multímetro: 330–335 Ω y caída de diodo 1,6–2,2 V | Recorrido nominal reportado; encendido final no demostrado |
 | Regulador «Buck» de N1 | Identificación real **L7805ACV**, lineal, no Buck conmutado; IN/GND/OUT comprobados | Corrección documental; prueba bajo tensión pendiente |
-| Sensor y alarma N3 | Windows COM9, pyserial, logs `falla=0/1`, `baliza=OFF/ON`; parpadeo/sonido constatados | **Función local observada**; inspección de potencia pendiente |
+| Sensor y alarma N3 | registro USB-serie a 115200 baudios, logs `falla=0/1`, `baliza=OFF/ON`; parpadeo/sonido constatados | **Función local observada**; inspección de potencia pendiente |
 | Seguridad de control N3 | Se detectó riesgo de conectar buzzer de 5 V directamente a GPIO10 y se recomendó verificar corriente/driver | Pendiente medición y, si hace falta, corrección hardware |
 | Integración Thread–BeaglePlay | Logs solo muestran anuncios OpenThread del N3, no paquetes CoAP inter-nodos | **No validado**; no afirmar integración |
 | Métricas de BeaglePlay, UI y reset | Son parte de la propuesta, compañeros aportarán implementación y prueba | **Pendiente** |
@@ -41,7 +41,7 @@ Se aporta un [resumen auditable de los resultados](ia/RESULTADOS_CHATS.md), más
 - La marca `falla=0` muestra únicamente el filtro de plausibilidad de la aplicación, no certificación del sensor.
 - El aviso `Send Advertisement` de OpenThread **no prueba conectividad completa**.
 - En mediciones de circuitos soldados, 35 Ω entre alimentaciones y GND puede reflejar cargas en paralelo; no certificar como corto ni como comportamiento correcto sin análisis.
-- No usar comandos de instalación/flash para inferir que el firmware fue regrabado: en la sesión Windows `idf.py` faltaba; solo se abrió el monitor de firmware preexistente.
+- No inferir un flasheo o compilación por haber abierto el monitor serie. El registro original identifica el equipo de captura y las herramientas realmente usadas, y se conserva sin reetiquetarlo como ensayo de Linux.
 
 ## 5. Responsabilidad y limitaciones
 

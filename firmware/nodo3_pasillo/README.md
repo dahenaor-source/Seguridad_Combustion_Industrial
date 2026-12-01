@@ -19,7 +19,7 @@ Vigilar la atmósfera del pasillo de operarios con MQ-7 y alertar con buzzer y L
 | LED baliza | **GPIO11** | LED convencional | Resist. 330 Ω serie, HIGH = encendido |
 | GND | GND | sensor/LED y referencia control | GND compartida, sin aplicar 5V a GPIO |
 | +5 V | regulador local (p. ej. L7805ACV) | calefactor MQ-7 y alimentación del buzzer si su etapa lo requiere | 12V→5V; medir bajo carga antes de conectar |
-| USB PC | puerto de placa | alimentación de microcontrolador durante ensayo | La conexión Windows identificada fue **CH343 COM9** |
+| USB de desarrollo | interfaz USB-serie | alimentación del microcontrolador durante ensayos aislados | En GNU/Linux comprobar el puerto en `/dev/serial/by-id/`; el puerto de la sesión histórica se conserva en evidencias |
 
 ## 3. Conexiones y cableado
 
@@ -57,12 +57,12 @@ El receptor de comandos existe en firmware, pero **no hay todavía evidencia de 
 
 Alarma = condición local (índice de CO alto o ADC inválido) **O** comando remoto. Se apaga cuando no existe ninguna condición activa. La cadencia de 150 ms se usa en la tarea de parpadeo. Los índices 45/30 son proporciones de escala ADC, **NO porcentaje de CO en la atmósfera ni ppm**. El MQ-7 necesita precalentamiento/calibración y validación de su secuencia de calefactor.
 
-## 6. Prueba observada: consola serial Windows + salida física (30/11)
+## 6. Prueba observada: monitor serial y salida física (30/11)
 
 **Evidencia detallada:** [NODO3_PRUEBA_SERIAL_2026-11-30.md](../../docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md).
 
-- PC Windows, Python 3.11, `pyserial` 3.5; Windows reconoció interfaz **CH343 (COM9)**.
-- **Monitor ejecutado:** `py -m serial.tools.miniterm COM9 115200`. `idf.py` no estaba disponible: **no se hizo flash desde Windows** en esta prueba.
+- Se observó el firmware ya grabado mediante una interfaz USB-serie CH343 a **115200 baudios**. La identificación de puerto y plataforma original figuran en el [registro histórico](../../docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md).
+- **No se verificó compilación ni flasheo en Linux durante esta sesión**; la prueba respalda la ejecución del firmware ya instalado.
 - Mensajes normales reportados: `CO=7.0% baliza=OFF ... falla=0` y luego `CO=6.8% baliza=OFF ... falla=0`.
 - Al retirar sensor, `MQ-7 implausible (0 mV)` y `BALIZA ACTIVADA (remota=0 local=1)`; LED parpadeó y buzzer sonó.
 - Al volver a conectar sensor, `Baliza apagada` y `CO=9.6% baliza=OFF ... falla=0`. El equipo **confirmó que la reconexión causó la recuperación**, no una falla temporal inexplicada.
@@ -83,13 +83,14 @@ Alarma = condición local (índice de CO alto o ADC inválido) **O** comando rem
 | PV-12 | Orden de baliza desde SBC | Pendiente |
 | PV-14 | Corriente buzzer, GPIO10, LED y carcasa | Pendiente |
 
-**Herramientas:** Windows PowerShell, pyserial/miniterm, ESP-IDF, multímetro, captura de paquetes OTBR/CoAP cuando se integre, video y fotogramas. Implementa I2 / verifica I1 según matriz, confirmar nombres/firmas.
+**Herramientas:** monitor USB-serie a 115200 baudios y observación física; para futuras repeticiones bajo GNU/Linux: ESP-IDF, multímetro, captura OTBR/CoAP, video y fotogramas. Implementa I2 / verifica I1 según matriz, confirmar nombres/firmas.
 
 ## 8. Compilación / monitor
 
-```powershell
-# Solo monitor (firmware ya grabado, COM9 observado):
-py -m serial.tools.miniterm COM9 115200
+```bash
+# Solo monitorizar firmware ya grabado en GNU/Linux:
+. "$HOME/esp/esp-idf/export.sh"
+idf.py -p /dev/ttyUSB0 monitor  # puerto ilustrativo; identificar puerto real
 ```
 
 ```bash
@@ -100,7 +101,7 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor  # Ubuntu; cambiar puerto real
 ```
 
-En Windows ESP-IDF usa COM detectado. Consultar [GUIA_COMPILACION.md](../../docs/GUIA_COMPILACION.md). **Nunca hacer flash mientras miniterm tiene abierto el mismo COM**.
+En GNU/Linux identificar el puerto por `/dev/serial/by-id/` o `dmesg`. Consultar [GUIA_COMPILACION.md](../../docs/GUIA_COMPILACION.md). **No ejecutar flash mientras otro monitor mantiene abierto el mismo puerto**.
 
 ## 9. Seguridad y documentos relacionados
 

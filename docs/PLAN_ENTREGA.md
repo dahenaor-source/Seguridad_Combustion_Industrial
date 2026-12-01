@@ -39,8 +39,8 @@ Las fechas son **propuesta de trabajo**, no compromisos automatizados ni trabajo
 
 ## Para hacer `git push` sin sobrescribir aportes de compañeros
 
-```powershell
-cd C:\Users\danie\Seguridad_Combustion_Industrial
+```bash
+cd "$HOME/Seguridad_Combustion_Industrial"  # ajustar a la ruta real en Linux
 git status --short
 git pull --ff-only origin main
 # Copiar sobre el repositorio solo los archivos de este paquete documental;
