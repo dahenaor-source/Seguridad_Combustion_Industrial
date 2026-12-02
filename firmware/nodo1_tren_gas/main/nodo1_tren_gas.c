@@ -56,6 +56,7 @@
 #include "openthread/ip6.h"
 #include "openthread/instance.h"
 #include "openthread/tasklet.h"
+#include "openthread/dataset.h"
 
 /* ----- Serializacion CBOR (componente espressif/cbor = TinyCBOR) ----- */
 #include "cbor.h"
@@ -529,11 +530,41 @@ static void tarea_openthread(void *arg)
 
     otInstance *ot = esp_openthread_get_instance();
 
-    /* Parametros de red definidos por el proyecto. */
-    otLinkSetChannel(ot, 25);                 /* Canal 25 (2475 MHz) */
-    otPlatRadioSetTransmitPower(ot, 20);      /* +20 dBm             */
+    /* --- Dataset Thread COMUN a toda la red (igual en la central BeaglePlay
+     *     y en los 3 nodos). Asi todos se unen a la MISMA malla en vez de
+     *     generar cada uno la suya. Es el dataset creado en la BeaglePlay:
+     *       canal 25, panid 0x1234, red "SCI-Combustion",
+     *       networkkey 00112233445566778899aabbccddeeff.
+     *     Se aplica como "active operational dataset" tal cual lo exporto
+     *     `ot-ctl dataset active -x` en la central (TLVs en crudo). --- */
+    static const uint8_t kDatasetTlvs[] = {
+        0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+        0x35, 0x06, 0x00, 0x04, 0x00, 0x1f, 0xff, 0xe0,
+        0x02, 0x08, 0x10, 0x9c, 0x45, 0x2f, 0xb1, 0xd7, 0x37, 0xc0,
+        0x07, 0x08, 0xfd, 0xdb, 0x90, 0xf8, 0x5d, 0x87, 0x5f, 0x5f,
+        0x04, 0x10, 0xf7, 0x6e, 0xe7, 0xb6, 0x6b, 0xd6, 0xdf, 0xa1,
+        0x2a, 0x07, 0x82, 0x33, 0x78, 0x93, 0xf0, 0x36,
+        0x0c, 0x04, 0x02, 0xa0, 0xf7, 0xf8,
+        0x00, 0x03, 0x00, 0x00, 0x19,
+        0x01, 0x02, 0x12, 0x34,
+        0x03, 0x0e, 0x53, 0x43, 0x49, 0x2d, 0x43, 0x6f, 0x6d, 0x62,
+        0x75, 0x73, 0x74, 0x69, 0x6f, 0x6e,
+        0x05, 0x10, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+        0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+    };
 
-    /* Habilitar la pila y unirse/crear la malla Thread. */
+    otOperationalDatasetTlvs ds;
+    memset(&ds, 0, sizeof(ds));
+    memcpy(ds.mTlvs, kDatasetTlvs, sizeof(kDatasetTlvs));
+    ds.mLength = (uint8_t)sizeof(kDatasetTlvs);
+    if (otDatasetSetActiveTlvs(ot, &ds) != OT_ERROR_NONE) {
+        ESP_LOGW(TAG, "No se pudo aplicar el dataset comun; usando canal 25 suelto");
+        otLinkSetChannel(ot, 25);
+    }
+
+    otPlatRadioSetTransmitPower(ot, 20);      /* +20 dBm */
+
+    /* Habilitar la pila y unirse a la malla Thread comun. */
     otIp6SetEnabled(ot, true);
     otThreadSetEnabled(ot, true);
 
