@@ -17,8 +17,13 @@
 
 ## Entregables académicos
 
+> **Documentación consolidada:** [`documentacion/README.md`](documentacion/README.md) reúne en
+> un solo documento la descripción del sistema, los tres nodos, arquitectura, requerimientos,
+> matriz de verificación, estado de la central y las observaciones de banco del equipo.
+
 | Entregable de la rúbrica | Ubicación |
 |---|---|
+| Documentación consolidada (índice maestro) | [documentacion/README.md](documentacion/README.md) |
 | Descripción y arquitectura | Esta portada + [Arquitectura](docs/ARQUITECTURA.md) |
 | Análisis de requerimientos | [Requerimientos funcionales y no funcionales](docs/REQUERIMIENTOS.md) |
 | Matriz de pruebas unitarias y de integración | [Matriz de verificación](docs/MATRIZ_DE_VERIFICACION.md) — herramientas, implementador, verificador, evidencia y estado |

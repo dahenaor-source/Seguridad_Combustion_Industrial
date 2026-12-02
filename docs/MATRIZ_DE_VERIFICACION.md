@@ -20,14 +20,14 @@ El responsable de verificación debe ser distinto del de implementación. En pru
 | PV-02 | RF-02 | Integración: mantener USR ≥5 s y comprobar borrado y retorno al asistente | LEDs de confirmación, configuración limpia y nuevo bring-up | `gpiomon`, `journalctl`, `ls`, video | I1 | I2 | **PEND** BeaglePlay |
 | PV-03 | RF-04/05 | Unitaria: CBOR y 3 `PUT CON` duplicados en actuadores | Trama <52 B; actuador sin conmutación errática, código 2.04 si procede | Unity/CMock o test nativo, Wireshark, `tcpdump` | I2 | I1 | **PEND** test automatizado |
 | PV-04A | RF-04/05, RF-12 | Integración **simulada** Nodo 1: inyectar condición lógica de fuga sin liberar combustible; observar relé y pilotos | Estado «cerrado» activa **LED rojo**, desactiva verde; **no** extractor | simulación de entrada/orden, multímetro, video, log | I2 | I3 | **PEND** (sin electroválvula real) |
-| PV-04B | RF-04/05 | Integración Nodo 2: simular condición de CO y verificar extractor/relé + histéresis | Activación y desactivación según índice configurado; registrar tiempo real | monitor serie, multímetro, cronómetro, video | I2 | I3 | **PEND** evidencia física |
+| PV-04B | RF-04/05 | Integración Nodo 2: simular condición de CO y verificar extractor/relé + histéresis | Activación y desactivación según índice configurado; registrar tiempo real | monitor serie, multímetro, cronómetro, video | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P** ciclo CO→extractor ON(18%)→OFF(12%) observado y repetido en banco 30/11; BMP180 leyendo temperatura real |
 | PV-05 | RF-06/11 | Integración de fallas: sensor inválido, pérdida de nodo y tiempo de frescura central | Sensor inválido alarma local; contrato 60 s/93 s central a demostrar por separado | log serial y luego OTBR/pcap + cronómetro | I2 | I1 | **OBS-P parcial N3** sensor; red **PEND** |
 | PV-06 | RF-03, RNF-02/03 | Integración Thread/OTBR; derribar router intermedio con ruta alternativa | Comunicación real SBC–ESP32, reconvergencia ≤8 s solo si topología lo permite | `ot-ctl`, CoAP, tcpdump, Wireshark, cronómetro | I2 | I3 | **PEND** conexión a BeaglePlay |
 | PV-07 | RF-07 | Integración: sin central, forzar condición de riesgo y comprobar salida local y mensajería a otro nodo | Acción local independiente; mensaje entre nodos si diseño lo requiere | puerto serie, monitor físico, captura paquetes | I2 | I1 | **PEND** autonomía de red |
 | PV-08 | RF-08, RNF-05 | Sistema: 5 LEDs de BeaglePlay + web y carcasas; comparar estados | Estado coherente; caja estable; interfaz accesible sin terminal | navegador, DevTools, fotografía, checklist | I3 | I1 | **PEND** BeaglePlay/carcasa |
 | PV-09 | RF-09, RNF-01 | Sistema: demonio Linux 30 min; CPU/RSS/RX/TX/puertos, memoria | Metas de la especificación: <15MB RSS, <10% CPU, pérdidas definitivas 0B (si viable) | `/proc`, `/sys`, `ss`, `ip -s`, `perf`, `strace`, Valgrind | I1 | I3 | **PEND** BeaglePlay |
 | PV-10 | RF-10 | Integración: orden CoAP no autorizada o alterada | Rechazo sin alterar salida; registro en bitácora | cliente CoAP de prueba, Wireshark, logs | I2 | I3 | **PEND** autenticación |
-| PV-11 | RF-11 | **Banco N3:** observar consola serial USB; sin lectura válida MQ-7 activar alarma local; reconectar con fuente desconectada y observar recuperación | Mensajes `falla=1` + `baliza=ON`, LED/buzzer activos; retorno `falla=0` + `baliza=OFF` | monitor serial 115200, registro de consola aportado, observación física | I2 | I1 | **OBS-P**, secuencia observada 30/11; ver [registro](evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) |
+| PV-11 | RF-11 | **Banco N3:** observar consola serial USB; sin lectura válida MQ-7 activar alarma local; reconectar con fuente desconectada y observar recuperación | Mensajes `falla=1` + `baliza=ON`, LED/buzzer activos; retorno `falla=0` + `baliza=OFF` | monitor serial 115200, registro de consola aportado, observación física | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P**, secuencia observada 30/11; ver [registro](evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) |
 | PV-12 | RF-03 | Integración SBC–MCU: BeaglePlay intercambia telemetría y comandos CoAP con los 3 ESP32 | petición/respuesta capturada y salida física sincronizada | `tcpdump`, `ot-ctl`, `coap-client`, logs central | I1/I2 | I3 | **PEND** BeaglePlay |
 | PV-13 | RF-12, RNF-06 | **Banco N1:** revisión alimentaciones, relé en reposo, LED rojo, L7805ACV | Contactos COM–NC cerrados, COM–NO abiertos, resistores nominales, ausencia de conexión 5V→3V3; confirmar OUT≈5 V **antes** de conectar cargas | multímetro, inspección y foto | I3 | I2 | **OBS-P parcial**, **sin autorización de energización**; ver [registro](evidencias/NODO1_DIAGNOSTICO_2026-11-30.md) |
 | PV-14 | RNF-05/06 | Inspección mecánica y eléctrica final de 3 nodos; verificar estabilidad y encapsulado | sin contactos sueltos, caja, fijaciones, ventilación, acceso USB/reset, tolerancias eléctricas | multímetro, foto, inspección cruzada | I3 | I1 | **PEND** |
@@ -56,6 +56,14 @@ El responsable de verificación debe ser distinto del de implementación. En pru
 | OUT +5 V–pin 3V3 | lecturas inconsistentes (0 Ω inicial, luego variables) | **No descarta cableado accidental**; revisar físicamente |
 
 **No consta:** salida de 5 V energizada y medida en esta secuencia, consumo, disipación, verificación de nivel de IN, activación del relé, LEDs verde/rojo simultáneos ni verificación cruzada.
+
+**Observación de lectura del sensor MQ-6 (David Henao / Juan Camilo Giraldo, 30/11):** con el
+nodo energizado y el MQ-6 conectado, la telemetría serial mostró en aire limpio ~5–7 % y, al
+acercar un encendedor (fuga simulada, sin llama), el índice subió de forma progresiva hasta
+~99 %, cruzando los umbrales de alerta (28 %) y corte (35 %); `falla=0` estable y arranque
+`boot:0x6e`. Nivel **OBS-P**: confirma la cadena sensor→ADC→índice→umbrales del firmware; la
+conmutación física del relé/válvula por orden de la central y la verificación cruzada quedan
+pendientes.
 
 ### Nodo 3 — ensayo serial y desconexión (30/11)
 
