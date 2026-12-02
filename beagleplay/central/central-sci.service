@@ -1,0 +1,18 @@
+[Unit]
+Description=Central SCI - demonio + panel web (Seguridad de Combustion Industrial)
+After=network.target ot-daemon.service
+Wants=ot-daemon.service
+
+[Service]
+Type=simple
+# Ajusta la ruta si clonas el repo en otro lugar de la BeaglePlay.
+WorkingDirectory=/home/camilo/Seguridad_Combustion_Industrial/beagleplay/central
+Environment=PYTHONUNBUFFERED=1
+# Corre como root para poder invocar `sudo ot-ctl` y acceder a los GPIO.
+User=root
+ExecStart=/usr/bin/python3 -m uvicorn web:app --host 0.0.0.0 --port 8080
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

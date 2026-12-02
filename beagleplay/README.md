@@ -12,6 +12,12 @@ La central prevista utiliza Debian/Linux, comunicación con ESP32-C6 mediante OT
 
 ## Integración y evidencia por adjuntar
 
+> **Avance 02/12/2026:** la central ya tiene infraestructura Thread operativa
+> (OpenThread compilado, RCP ESP32-C6 por USB, `ot-daemon` como servicio systemd
+> con dataset persistente, malla en canal 25) y una primera implementación del
+> **demonio + panel web en Python** en [`central/`](central/README.md) (lógica
+> diferenciada, 5 LEDs parametrizables, FastAPI). **Pendiente:** prueba
+> end-to-end con los 3 nodos respondiendo CoAP y verificación cruzada.
 
 **Estado 30/11/2026: PENDIENTE.** Este archivo facilita añadir el trabajo de los compañeros **sin declarar una implementación inexistente**.
 
