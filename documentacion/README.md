@@ -10,8 +10,9 @@ la central BeaglePlay y las observaciones de banco del equipo.
 > **Avance al corte:** los 3 nodos están validados en banco y la **unidad central
 > BeaglePlay** ya está montada por completo a nivel de software: malla Thread (OpenThread +
 > RCP), demonio con lógica diferenciada, panel web, 5 LEDs, factory reset por botón (RF-02) y
-> configuración por web (RF-01), todo como servicios systemd permanentes. Queda la
-> **integración end-to-end** con los nodos conectados y el **SoftAP** del bring-up sin consola.
+> configuración por web (RF-01), todo como servicios systemd permanentes. La persistencia se
+> verificó reiniciando la placa (los servicios y la malla vuelven solos). Queda la
+> **integración end-to-end** con los 3 nodos conectados (y la verificación cruzada).
 
 > **Alcance:** prototipo académico de Linux embebido / IoT para monitoreo atmosférico y
 > respuesta diferenciada en recintos con hornos y calderas a gas natural o GLP. No es un
@@ -157,10 +158,13 @@ La central corre **tres servicios systemd** permanentes (arrancan solos en cada 
 1. **Integración end-to-end** con los 3 nodos conectados: reflashear, verificar que se unen
    a la malla (`ot-ctl child/router table`), leer su telemetría real en el panel y comprobar
    que la lógica actúa (aquí se valida por fin la conmutación de válvula/LEDs del Nodo 1).
-2. **SoftAP automático** (fase 2 del bring-up): que la BeaglePlay levante su propia red WiFi
-   cuando no hay configuración, para llegar al portal sin WiFi previo (RF-01 "sin consola"
-   completo). Es la parte más delicada (toca la red del sistema).
-3. Verificación cruzada de todo lo anterior según la matriz.
+2. Verificación cruzada de todo lo anterior según la matriz.
+
+**Fuera de alcance (decisión del equipo):** el **SoftAP** (que la BeaglePlay levante su
+propia red WiFi para configurarse sin red previa) se descartó. El bring-up se hace por el
+portal web con la BeaglePlay en una red conocida; el SoftAP exigía reconfigurar la red del
+sistema con riesgo de dejar la placa incomunicada, y **no es un requisito del curso**. Queda
+como posible mejora futura.
 
 - **Detalle:** [beagleplay/README.md](../beagleplay/README.md) ·
   [beagleplay/central/README.md](../beagleplay/central/README.md)

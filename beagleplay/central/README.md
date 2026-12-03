@@ -44,6 +44,16 @@ enlace **«Reconfigurar»** del panel, o `GET /config`.
 
 El `config.json` lo **borra el factory reset**, devolviendo la central al bring-up.
 
+### Alcance del bring-up: portal web (sin SoftAP)
+
+El bring-up se realiza a través del **portal web**, con la BeaglePlay conectada a una
+red conocida (se accede al portal desde un equipo de la misma red). **No se implementa
+un SoftAP** (que la BeaglePlay levante su propia red WiFi para configurarla sin red
+previa): se evaluó con `iwd` y, aunque el chip soporta modo AP, requería reconfigurar
+la red del sistema (iwd modo AP + DHCP + conmutación `wlan0` STA↔AP) con riesgo de dejar
+la placa sin red. Se descartó por decisión del equipo —**no es un requisito del curso**—
+para no comprometer la estabilidad ya lograda. Queda como posible mejora futura.
+
 ## Dependencias (ya instaladas en la BeaglePlay)
 
 ```bash

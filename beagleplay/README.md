@@ -39,7 +39,7 @@ La central prevista utiliza Debian/Linux, comunicación con ESP32-C6 mediante OT
 
 | PV | Acción de prueba | Evidencia mínima | Resultado |
 |---|---|---|---|
-| PV-01 | Arranque desde configuración vacía y asistente Wi-Fi | foto, tiempo, log de servicio y un nodo reportando | **OBS-P parcial** — portal web de bring-up operativo (WiFi + zonas + umbrales → `config.json`); falta SoftAP para configurar sin WiFi previo |
+| PV-01 | Arranque desde configuración vacía y asistente Wi-Fi | foto, tiempo, log de servicio y un nodo reportando | **OBS-P** — portal web de bring-up operativo (WiFi + zonas + umbrales → `config.json`). SoftAP fuera de alcance (decisión del equipo, no requerido): bring-up vía portal en red conocida |
 | PV-02 | Pulsación USR ≥5s y retorno al bring-up | video, GPIO log, archivos regenerados | **OBS-P parcial** — `factory-reset.service` detecta el botón USR; borrado de WiFi+dataset+config implementado; falta probar ciclo completo con consola serie |
 | PV-06 | Thread/OTBR en canal declarado y rutas con 3 nodos | `ot-ctl state/neighbor/router`, traza de caída de router | **OBS-P parcial** — BeaglePlay `leader` en canal 25 con RCP y dataset persistente; falta unir los 3 nodos |
 | PV-08 | Cinco LEDs y web sincronizados | pantalla/panel y foto de LEDs, usuario no experto | **OBS-P parcial** — panel web + 5 LEDs USR0–USR4 operativos; falta carcasa y contraste con nodos reales |
