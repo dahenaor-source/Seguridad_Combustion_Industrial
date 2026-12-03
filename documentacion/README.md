@@ -5,7 +5,13 @@ los tres nodos, la arquitectura, los requerimientos, la matriz de verificación,
 la central BeaglePlay y las observaciones de banco del equipo.
 
 **Equipo:** David Henao · Juan Camilo Giraldo
-**Corte:** 30/11/2026 · **Repositorio:** `Seguridad_Combustion_Industrial` (rama `main`)
+**Corte:** 03/12/2026 · **Repositorio:** `Seguridad_Combustion_Industrial` (rama `main`)
+
+> **Avance al corte:** los 3 nodos están validados en banco y la **unidad central
+> BeaglePlay** ya está montada por completo a nivel de software: malla Thread (OpenThread +
+> RCP), demonio con lógica diferenciada, panel web, 5 LEDs, factory reset por botón (RF-02) y
+> configuración por web (RF-01), todo como servicios systemd permanentes. Queda la
+> **integración end-to-end** con los nodos conectados y el **SoftAP** del bring-up sin consola.
 
 > **Alcance:** prototipo académico de Linux embebido / IoT para monitoreo atmosférico y
 > respuesta diferenciada en recintos con hornos y calderas a gas natural o GLP. No es un
@@ -119,25 +125,45 @@ La unidad central corre **Debian 13 (trixie)**. Debe unirse a la malla Thread me
 **Radio Co-Processor (una 4.ª ESP32-C6 flasheada con `ot_rcp`)** y coordinar a los nodos
 por CoAP, además de ofrecer panel web, 5 LEDs de estado e instrumentación.
 
-**Avance de banco (David Henao · Juan Camilo Giraldo, 30/11/2026):**
-- Acceso por consola serie (adaptador USB-UART CP2102, 115200 8N1) establecido.
-- Desactivado el servicio del proyecto anterior (osciloscopio) para liberar SPI y el puerto web.
-- **WiFi conectado** con `iwd` (internet estable, IP por DHCP).
-- En curso: compilación de **OpenThread POSIX** (`ot-daemon` + `ot-ctl`) con CoAP, Border
-  Router, SRP client y Energy Scan client.
+La central corre **tres servicios systemd** permanentes (arrancan solos en cada boot):
+`ot-daemon.service` (malla Thread), `central-sci.service` (demonio + panel web + LEDs) y
+`factory-reset.service` (botón USR). El código está en
+[`beagleplay/central/`](../beagleplay/central/README.md), en **Python 3**.
+
+**Hecho y verificado en banco (David Henao · Juan Camilo Giraldo, 02–03/12/2026):**
+- Acceso por consola serie (CP2102, 115200 8N1) y por **SSH** (WiFi con `iwd`).
+- Desactivado el servicio del proyecto anterior (osciloscopio) para liberar recursos.
+- **OpenThread POSIX compilado** (`ot-daemon` + `ot-ctl`) con CoAP, Border Router, SRP y
+  Energy Scan.
+- **4.ª ESP32-C6 flasheada como RCP** (`ot_rcp`), conectada por USB → `/dev/ttyACM0`.
+  `ot-daemon` detecta el RCP y crea la interfaz `wpan0`.
+- **Malla Thread creada:** BeaglePlay como `leader` en **Canal 25**, con dataset fijo
+  (PAN ID `0x1234`, red `SCI-Combustion`, network key común), **persistido** en
+  `/var/lib/openthread/` y restaurado automáticamente en cada arranque.
+- Los **3 nodos** llevan ese mismo dataset fijo en su firmware, de modo que al encenderlos
+  se unirán solos a la malla de la central.
+- **Demonio Python** (`central.py`): descubre nodos por `ot-ctl`, sondea `/env/air` por CoAP,
+  aplica la lógica diferenciada y envía `/act/cutoff` · `/act/extractor` · `/act/alarm`.
+- **Panel web** (FastAPI) operativo: estado de malla, nodos, LEDs y acciones (auto-refresco).
+- **5 LEDs de estado** usando los LEDs integrados **USR0–USR4** de la BeaglePlay (por sysfs).
+- **Factory reset por botón USR (RF-02):** pulsación ≥5 s → borra WiFi + dataset + config,
+  parpadea los 5 LEDs y reinicia los servicios. Detección del botón verificada en banco.
+- **Bring-up / configuración web (RF-01):** si no hay `config.json`, el panel muestra un
+  formulario para definir **WiFi, nombres de zona y umbrales** de cada nodo; al guardar se
+  aplica el WiFi (`iwctl`) y el demonio toma los umbrales sin reiniciar. Verificado en banco.
+- **Energy Scan** de canal disponible desde la central (`thread_mesh.energy_scan()`).
 
 **Pendiente:**
-1. Terminar de compilar OpenThread en la BeaglePlay.
-2. Flashear la 4.ª ESP32-C6 como RCP (`ot_rcp`) y conectarla por USB → `/dev/ttyACM0`.
-3. Unir la BeaglePlay a la malla (Canal 25, dataset común) y verificar con `ot-ctl state`.
-4. **Energy Scan** de canal desde la central (`ot-ctl scan energy`).
-5. Demonio de la central (C/C++17) con la lógica diferenciada (GET `/env/air`, PUT a
-   `/act/cutoff`, `/act/extractor`, `/act/alarm`).
-6. Panel web + 5 LEDs de estado.
-7. Integración end-to-end: aquí se valida por fin la conmutación de la válvula y los LEDs del
-   Nodo 1 por orden real de la central.
+1. **Integración end-to-end** con los 3 nodos conectados: reflashear, verificar que se unen
+   a la malla (`ot-ctl child/router table`), leer su telemetría real en el panel y comprobar
+   que la lógica actúa (aquí se valida por fin la conmutación de válvula/LEDs del Nodo 1).
+2. **SoftAP automático** (fase 2 del bring-up): que la BeaglePlay levante su propia red WiFi
+   cuando no hay configuración, para llegar al portal sin WiFi previo (RF-01 "sin consola"
+   completo). Es la parte más delicada (toca la red del sistema).
+3. Verificación cruzada de todo lo anterior según la matriz.
 
-- **Detalle:** [beagleplay/README.md](../beagleplay/README.md)
+- **Detalle:** [beagleplay/README.md](../beagleplay/README.md) ·
+  [beagleplay/central/README.md](../beagleplay/central/README.md)
 
 ---
 
@@ -156,6 +182,7 @@ Esta carpeta consolida y enlaza toda la documentación. Los documentos de refere
 | [Uso de IA](../docs/USO_IA.md) | Declaración y verificación del contenido asistido por IA |
 | [Guía de compilación](../docs/GUIA_COMPILACION.md) | Compilar y flashear los nodos (Ubuntu + ESP-IDF) |
 | [Evidencias](../docs/evidencias/README.md) | Fotos, logs, video y guía del video demostrativo |
+| [Central (demonio Python)](../beagleplay/central/README.md) | Demonio, panel web, 5 LEDs USR, factory reset (RF-02), bring-up web (RF-01) |
 | [README del Nodo 1](../firmware/nodo1_tren_gas/README.md) | Pines, cableado, recursos CoAP, lógica, pruebas |
 | [README del Nodo 2](../firmware/nodo2_horno/README.md) | Pines, cableado, recursos CoAP, lógica, pruebas |
 | [README del Nodo 3](../firmware/nodo3_pasillo/README.md) | Pines, cableado, recursos CoAP, lógica, pruebas |
@@ -192,7 +219,10 @@ firmware/
   nodo2_horno/                    # Nodo 2 (ESP-IDF, ESP32-C6)
   nodo3_pasillo/                  # Nodo 3 (ESP-IDF, ESP32-C6)
 beagleplay/
-  README.md                       # unidad central Linux
+  README.md                       # unidad central Linux (integración, pendientes)
+  central/                        # demonio Python de la central
+    central.py  web.py  config.py  thread_mesh.py  leds.py  factory_reset.py
+    central-sci.service  factory-reset.service  README.md
 docs/
   ARQUITECTURA.md  REQUERIMIENTOS.md  MATRIZ_DE_VERIFICACION.md
   MANUAL_USUARIO.md  ROLES_Y_APORTES.md  USO_IA.md  GUIA_COMPILACION.md

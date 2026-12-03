@@ -16,15 +16,15 @@ El responsable de verificación debe ser distinto del de implementación. En pru
 
 | ID | Requisitos | Tipo y procedimiento | Criterio cuantificable | Herramienta / evidencia | Implementa | Verifica | Estado al corte |
 |---|---|---|---|---|---|---|---|
-| PV-01 | RF-01, RNF-04 | Integración: BeaglePlay sin configuración; asistente de primer arranque, zona y red, primer dato sin consola | AP disponible <20 s y proceso <3 min (objetivos a medir) | navegador, cronómetro, `systemctl`, `iw`, capturas | I1 | I3 | **PEND** BeaglePlay |
-| PV-02 | RF-02 | Integración: mantener USR ≥5 s y comprobar borrado y retorno al asistente | LEDs de confirmación, configuración limpia y nuevo bring-up | `gpiomon`, `journalctl`, `ls`, video | I1 | I2 | **PEND** BeaglePlay |
+| PV-01 | RF-01, RNF-04 | Integración: BeaglePlay sin configuración; asistente de primer arranque, zona y red, primer dato sin consola | AP disponible <20 s y proceso <3 min (objetivos a medir) | navegador, cronómetro, `systemctl`, `iw`, capturas | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 03/12: portal web de bring-up operativo (config WiFi + zonas + umbrales, guarda `config.json` y aplica WiFi). Falta el **SoftAP** para configurar sin WiFi previo (sin consola completo) |
+| PV-02 | RF-02 | Integración: mantener USR ≥5 s y comprobar borrado y retorno al asistente | LEDs de confirmación, configuración limpia y nuevo bring-up | `gpiomon`, `journalctl`, `ls`, video | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 03/12: `factory-reset.service` detecta el botón USR (pulsación medida en log); borrado real de WiFi+dataset+config implementado, falta probar el ciclo completo con consola serie |
 | PV-03 | RF-04/05 | Unitaria: CBOR y 3 `PUT CON` duplicados en actuadores | Trama <52 B; actuador sin conmutación errática, código 2.04 si procede | Unity/CMock o test nativo, Wireshark, `tcpdump` | I2 | I1 | **PEND** test automatizado |
 | PV-04A | RF-04/05, RF-12 | Integración **simulada** Nodo 1: inyectar condición lógica de fuga sin liberar combustible; observar relé y pilotos | Estado «cerrado» activa **LED rojo**, desactiva verde; **no** extractor | simulación de entrada/orden, multímetro, video, log | I2 | I3 | **PEND** (sin electroválvula real) |
 | PV-04B | RF-04/05 | Integración Nodo 2: simular condición de CO y verificar extractor/relé + histéresis | Activación y desactivación según índice configurado; registrar tiempo real | monitor serie, multímetro, cronómetro, video | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P** ciclo CO→extractor ON(18%)→OFF(12%) observado y repetido en banco 30/11; BMP180 leyendo temperatura real |
 | PV-05 | RF-06/11 | Integración de fallas: sensor inválido, pérdida de nodo y tiempo de frescura central | Sensor inválido alarma local; contrato 60 s/93 s central a demostrar por separado | log serial y luego OTBR/pcap + cronómetro | I2 | I1 | **OBS-P parcial N3** sensor; red **PEND** |
-| PV-06 | RF-03, RNF-02/03 | Integración Thread/OTBR; derribar router intermedio con ruta alternativa | Comunicación real SBC–ESP32, reconvergencia ≤8 s solo si topología lo permite | `ot-ctl`, CoAP, tcpdump, Wireshark, cronómetro | I2 | I3 | **PEND** conexión a BeaglePlay |
+| PV-06 | RF-03, RNF-02/03 | Integración Thread/OTBR; derribar router intermedio con ruta alternativa | Comunicación real SBC–ESP32, reconvergencia ≤8 s solo si topología lo permite | `ot-ctl`, CoAP, tcpdump, Wireshark, cronómetro | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 02/12: BeaglePlay con RCP ESP32-C6 (`ot-daemon`/`wpan0`) como `leader` en canal 25, dataset persistente. Falta unir los 3 nodos y medir reconvergencia |
 | PV-07 | RF-07 | Integración: sin central, forzar condición de riesgo y comprobar salida local y mensajería a otro nodo | Acción local independiente; mensaje entre nodos si diseño lo requiere | puerto serie, monitor físico, captura paquetes | I2 | I1 | **PEND** autonomía de red |
-| PV-08 | RF-08, RNF-05 | Sistema: 5 LEDs de BeaglePlay + web y carcasas; comparar estados | Estado coherente; caja estable; interfaz accesible sin terminal | navegador, DevTools, fotografía, checklist | I3 | I1 | **PEND** BeaglePlay/carcasa |
+| PV-08 | RF-08, RNF-05 | Sistema: 5 LEDs de BeaglePlay + web y carcasas; comparar estados | Estado coherente; caja estable; interfaz accesible sin terminal | navegador, DevTools, fotografía, checklist | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 02–03/12: panel web operativo (LED SISTEMA verde, FALLO coherente) y 5 LEDs USR0–USR4 mapeados. Falta carcasa y contraste con nodos reales |
 | PV-09 | RF-09, RNF-01 | Sistema: demonio Linux 30 min; CPU/RSS/RX/TX/puertos, memoria | Metas de la especificación: <15MB RSS, <10% CPU, pérdidas definitivas 0B (si viable) | `/proc`, `/sys`, `ss`, `ip -s`, `perf`, `strace`, Valgrind | I1 | I3 | **PEND** BeaglePlay |
 | PV-10 | RF-10 | Integración: orden CoAP no autorizada o alterada | Rechazo sin alterar salida; registro en bitácora | cliente CoAP de prueba, Wireshark, logs | I2 | I3 | **PEND** autenticación |
 | PV-11 | RF-11 | **Banco N3:** observar consola serial USB; sin lectura válida MQ-7 activar alarma local; reconectar con fuente desconectada y observar recuperación | Mensajes `falla=1` + `baliza=ON`, LED/buzzer activos; retorno `falla=0` + `baliza=OFF` | monitor serial 115200, registro de consola aportado, observación física | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P**, secuencia observada 30/11; ver [registro](evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) |
@@ -73,6 +73,28 @@ pendientes.
 - Tras reconexión del MQ-7: `baliza=OFF`, `falla=0`; el usuario confirmó explícitamente que el apagado siguió a la reconexión.
 - Los anuncios OpenThread se observaron, **sin evidencia aún de entrega de CoAP a la BeaglePlay**.
 - El sensor NO está calibrado en ppm; el índice del firmware no es concentración porcentual.
+
+### Central BeaglePlay — puesta en marcha (David Henao / Juan Camilo Giraldo, 02–03/12)
+
+- **OpenThread POSIX** compilado en la BeaglePlay (Debian 13); binarios `ot-daemon` y
+  `ot-ctl` en `~/openthread/build/posix/src/posix/`.
+- **RCP:** 4.ª ESP32-C6 flasheada con `ot_rcp` (ESP-IDF), conectada por USB. `ot-daemon`
+  reporta `RCP version: openthread-esp32/...; esp32c6` e interfaz `wpan0`.
+- **Malla:** `ot-ctl state` → `leader`; dataset activo con canal 25, PAN ID `0x1234`, red
+  `SCI-Combustion`, network key común; prefijo mesh-local `fda6:33e6:935e:c4df::/64`.
+  Persistencia en `/var/lib/openthread/` verificada: tras reiniciar el servicio vuelve solo
+  a `leader`.
+- **Servicios systemd** `active (running)` y `enabled`: `ot-daemon`, `central-sci`,
+  `factory-reset`.
+- **Panel web** (FastAPI) accesible en `http://<IP>:8080/`: muestra malla `leader`, LEDs y
+  "sin nodos todavía" (opera en vacío sin nodos). LED SISTEMA (usr0) encendido.
+- **Factory reset (RF-02):** el servicio detecta el botón USR (`/dev/input/event1`,
+  keycode 0x100); en el log se observó `presionado`/`cancelado` ante pulsaciones breves.
+- **Bring-up (RF-01):** con `config.json` ausente, el panel muestra el formulario; al guardar
+  (zonas + umbrales) se escribió `config.json` con `configurado: true` y el panel pasó a modo
+  tablero. Umbral `co_alarma` editado de 45 a 40 desde la web y persistido.
+- **Pendiente:** unir los 3 nodos reales (telemetría CoAP y actuación end-to-end), SoftAP para
+  bring-up sin WiFi previo, y verificación cruzada. Nivel **OBS-P**.
 
 ## 4. Cómo aprobar cada fila antes de la sustentación
 

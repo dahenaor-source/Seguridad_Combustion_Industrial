@@ -25,25 +25,27 @@ La central prevista utiliza Debian/Linux, comunicación con ESP32-C6 mediante OT
 
 | Campo | Valor |
 |---|---|
-| Responsable que implementa | [Nombre] |
-| Responsable que verifica (distinto) | [Nombre] |
-| Commit de BeaglePlay (SHA) | [PEND] |
-| Debian/kernel, arquitectura y toolchain | [PEND] |
-| RCP usado, versión de OpenThread, UART y puerto | [PEND] |
-| Dirección/puerto del panel web (sin credenciales privadas) | [PEND] |
-| Fecha/hora de prueba | [PEND] |
+| Responsable que implementa | David Henao / Juan Camilo Giraldo |
+| Responsable que verifica (distinto) | [pendiente — verificación cruzada] |
+| Código de la central | `beagleplay/central/` (Python 3) |
+| Debian/kernel | Debian 13 (trixie), kernel arm64 k3 |
+| RCP y OpenThread | ESP32-C6 con `ot_rcp` (ESP-IDF); OpenThread POSIX compilado en la placa |
+| UART/puerto del RCP | USB → `/dev/ttyACM0` (`spinel+hdlc+uart`, 460800) |
+| Dirección/puerto del panel web | `http://<IP_BeaglePlay>:8080/` |
+| Servicios systemd | `ot-daemon`, `central-sci`, `factory-reset` (todos active/enabled) |
+| Fecha/hora de prueba | 02–03/12/2026 (puesta en marcha; verificación cruzada pendiente) |
 
 ## 2. Casos obligatorios para la rúbrica
 
 | PV | Acción de prueba | Evidencia mínima | Resultado |
 |---|---|---|---|
-| PV-01 | Arranque desde configuración vacía y asistente Wi-Fi | foto, tiempo, log de servicio y un nodo reportando | PEND |
-| PV-02 | Pulsación USR ≥5s y retorno al bring-up | video, GPIO log, archivos regenerados | PEND |
-| PV-06 | Thread/OTBR en canal declarado y rutas con 3 nodos | `ot-ctl state/neighbor/router`, traza de caída de router | PEND |
-| PV-08 | Cinco LEDs y web sincronizados | pantalla/panel y foto de LEDs, usuario no experto | PEND |
+| PV-01 | Arranque desde configuración vacía y asistente Wi-Fi | foto, tiempo, log de servicio y un nodo reportando | **OBS-P parcial** — portal web de bring-up operativo (WiFi + zonas + umbrales → `config.json`); falta SoftAP para configurar sin WiFi previo |
+| PV-02 | Pulsación USR ≥5s y retorno al bring-up | video, GPIO log, archivos regenerados | **OBS-P parcial** — `factory-reset.service` detecta el botón USR; borrado de WiFi+dataset+config implementado; falta probar ciclo completo con consola serie |
+| PV-06 | Thread/OTBR en canal declarado y rutas con 3 nodos | `ot-ctl state/neighbor/router`, traza de caída de router | **OBS-P parcial** — BeaglePlay `leader` en canal 25 con RCP y dataset persistente; falta unir los 3 nodos |
+| PV-08 | Cinco LEDs y web sincronizados | pantalla/panel y foto de LEDs, usuario no experto | **OBS-P parcial** — panel web + 5 LEDs USR0–USR4 operativos; falta carcasa y contraste con nodos reales |
 | PV-09 | Memoria, CPU, red, UART y puertos | 30min `ps`, `/proc`, `ss`, `ip -s`; Valgrind/strace/perf si viable | PEND |
 | PV-10 | Rechazo de comando no autenticado | prueba de paquete malformado/fuera de clave y bitácora | PEND |
-| PV-12 | Orden CoAP desde SBC a N1/N2/N3 | screenshot/log CoAP y video de actuación resultante | PEND |
+| PV-12 | Orden CoAP desde SBC a N1/N2/N3 | screenshot/log CoAP y video de actuación resultante | PEND — infraestructura lista (demonio CoAP + lógica); falta conectar los nodos |
 | PV-14 | Carcasa y chasis | fotografías fijaciones/conectores | PEND |
 
 ## 3. Instrumentación recomendada
