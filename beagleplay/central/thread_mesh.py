@@ -78,11 +78,24 @@ def _parse_rloc16_list(out: str) -> list[str]:
     return rlocs
 
 
+def own_rloc16() -> str | None:
+    """RLOC16 propio de la BeaglePlay (para excluirse del descubrimiento)."""
+    out = _run("rloc16")
+    for line in out.splitlines():
+        line = line.strip()
+        if re.fullmatch(r"[0-9a-fA-F]{4}", line):
+            return "0x" + line.lower()
+    return None
+
+
 def neighbor_rloc16s() -> list[str]:
-    """RLOC16 de los nodos vecinos (hijos + routers) de la malla."""
+    """RLOC16 de los nodos vecinos (hijos + routers), EXCLUYENDO el propio."""
     rlocs: set[str] = set()
     rlocs.update(_parse_rloc16_list(_run("child", "table")))
     rlocs.update(_parse_rloc16_list(_run("router", "table")))
+    propio = own_rloc16()
+    if propio:
+        rlocs.discard(propio)
     return sorted(rlocs)
 
 
