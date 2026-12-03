@@ -36,11 +36,6 @@ logging.basicConfig(
 log = logging.getLogger("factory-reset")
 
 # --- Parametros ------------------------------------------------------------
-# El boton USR_BUTTON es active-low. Su chip/linea se detectan automaticamente
-# por el nombre "USR_BUTTON"; si no se encuentra, se usan estos valores.
-BUTTON_NAME = "USR_BUTTON"
-GPIO_CHIP = "gpiochip0"    # fallback si no se encuentra por nombre
-BUTTON_LINE = 18           # fallback
 HOLD_SECS = 5.0            # mantener pulsado este tiempo para disparar el reset
 POLL_SECS = 0.1
 
@@ -51,51 +46,76 @@ CENTRAL_CONFIG = "/home/camilo/Seguridad_Combustion_Industrial/beagleplay/centra
 # --------------------------------------------------------------------------
 
 
-def _find_button() -> tuple[str, int]:
-    """Busca el chip y la linea del boton por nombre (USR_BUTTON).
+# El boton USR esta gestionado por el driver gpio-keys del kernel, que lo expone
+# como dispositivo de entrada (/dev/input/event1) emitiendo el keycode 1 (KEY_ESC).
+# Por eso NO se puede abrir con gpiod ("Device or resource busy"): se lee como
+# evento de teclado. Se detecta la ruta del dispositivo por su nombre "gpio-keys".
+INPUT_DEVICE_NAME = "gpio-keys"
+BUTTON_KEYCODE = 1          # KEY_ESC (KEY=1 en /proc/bus/input/devices)
+EV_KEY = 0x01               # tipo de evento: tecla
 
-    Recorre /dev/gpiochip* y devuelve (ruta_chip, linea). Si no lo encuentra
-    por nombre, usa el fallback GPIO_CHIP/BUTTON_LINE.
-    """
+
+def _find_event_device() -> str | None:
+    """Busca /dev/input/eventN cuyo dispositivo se llame 'gpio-keys'."""
     import glob
-    import gpiod
-    for path in sorted(glob.glob("/dev/gpiochip*")):
+    for path in sorted(glob.glob("/sys/class/input/event*")):
+        name_file = f"{path}/device/name"
         try:
-            chip = gpiod.Chip(path)
-            info = chip.get_info()
-            for off in range(info.num_lines):
-                li = chip.get_line_info(off)
-                if li.name == BUTTON_NAME:
-                    chip.close()
-                    log.info("Boton %s encontrado en %s linea %d",
-                             BUTTON_NAME, path, off)
-                    return path, off
-            chip.close()
+            with open(name_file) as f:
+                if f.read().strip() == INPUT_DEVICE_NAME:
+                    dev = "/dev/input/" + path.split("/")[-1]
+                    log.info("Boton gpio-keys en %s", dev)
+                    return dev
         except Exception:
             continue
-    log.warning("No se encontro %s por nombre; usando fallback %s linea %d",
-                BUTTON_NAME, GPIO_CHIP, BUTTON_LINE)
-    return f"/dev/{GPIO_CHIP}", BUTTON_LINE
+    log.warning("No se encontro el dispositivo '%s'", INPUT_DEVICE_NAME)
+    return None
 
 
 class Button:
-    """Lee el boton active-low con gpiod v2. True = PRESIONADO."""
+    """Lee el boton via /dev/input/eventN (gpio-keys). True = PRESIONADO.
+
+    Lee eventos crudos de input con struct (biblioteca estandar, sin evdev).
+    Formato de input_event en 64 bits: 2 timeval (q) + type(H) + code(H) + value(i)
+    = 'qqHHi' -> 24 bytes. En algunos kernels de 64 bits el padding lo hace 'llHHi'
+    de 24 bytes igualmente; se calcula el tamaño con struct.calcsize.
+    """
+
+    _FMT = "qqHHi"
 
     def __init__(self):
-        import gpiod
-        from gpiod.line import Direction
-        path, line = _find_button()
-        self._line_num = line
-        self._req = gpiod.request_lines(
-            path,
-            consumer="factory-reset",
-            config={line: gpiod.LineSettings(direction=Direction.INPUT)},
-        )
+        import struct
+        self._struct = struct
+        self._size = struct.calcsize(self._FMT)
+        dev = _find_event_device()
+        if dev is None:
+            raise RuntimeError("dispositivo gpio-keys no encontrado")
+        # O_NONBLOCK para poder sondear sin bloquear el bucle.
+        self._fd = os.open(dev, os.O_RDONLY | os.O_NONBLOCK)
+        self._pressed = False
+
+    def poll(self) -> None:
+        """Lee los eventos pendientes y actualiza el estado del boton."""
+        while True:
+            try:
+                data = os.read(self._fd, self._size)
+            except BlockingIOError:
+                break
+            except Exception:
+                break
+            if not data or len(data) < self._size:
+                break
+            _s, _us, etype, code, value = self._struct.unpack(self._FMT, data)
+            if etype == EV_KEY and code == BUTTON_KEYCODE:
+                # value: 1=pulsado, 0=soltado, 2=autorepeat (se ignora)
+                if value == 1:
+                    self._pressed = True
+                elif value == 0:
+                    self._pressed = False
 
     def pressed(self) -> bool:
-        # active-low: nivel 0 (INACTIVE) en hardware = boton presionado.
-        val = self._req.get_value(self._line_num)
-        return int(getattr(val, "value", val)) == 0
+        self.poll()
+        return self._pressed
 
 
 def _run(cmd: list[str], timeout: float = 10.0) -> None:
