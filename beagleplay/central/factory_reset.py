@@ -51,8 +51,11 @@ CENTRAL_CONFIG = "/home/camilo/Seguridad_Combustion_Industrial/beagleplay/centra
 # Por eso NO se puede abrir con gpiod ("Device or resource busy"): se lee como
 # evento de teclado. Se detecta la ruta del dispositivo por su nombre "gpio-keys".
 INPUT_DEVICE_NAME = "gpio-keys"
-BUTTON_KEYCODE = 1          # KEY_ESC (KEY=1 en /proc/bus/input/devices)
+# El boton emite keycode 0x100 (256 = BTN_MISC/BTN_0), confirmado leyendo los
+# eventos crudos de /dev/input/event1 (type=1 code=0x0100 value=1 al pulsar).
+# Se acepta cualquier keycode de EV_KEY para ser robustos a variaciones.
 EV_KEY = 0x01               # tipo de evento: tecla
+EV_SYN = 0x00               # evento de sincronizacion (se ignora)
 
 
 def _find_event_device() -> str | None:
@@ -81,7 +84,9 @@ class Button:
     de 24 bytes igualmente; se calcula el tamaño con struct.calcsize.
     """
 
-    _FMT = "qqHHi"
+    # '=' fuerza tamaño estandar SIN padding de alineacion. input_event de 64 bits:
+    # tv_sec(q) tv_usec(q) type(H) code(H) value(i) = 24 bytes exactos.
+    _FMT = "=qqHHi"
 
     def __init__(self):
         import struct
@@ -106,7 +111,8 @@ class Button:
             if not data or len(data) < self._size:
                 break
             _s, _us, etype, code, value = self._struct.unpack(self._FMT, data)
-            if etype == EV_KEY and code == BUTTON_KEYCODE:
+            # Solo eventos de tecla (EV_KEY); gpio-keys tiene un unico boton.
+            if etype == EV_KEY:
                 # value: 1=pulsado, 0=soltado, 2=autorepeat (se ignora)
                 if value == 1:
                     self._pressed = True
