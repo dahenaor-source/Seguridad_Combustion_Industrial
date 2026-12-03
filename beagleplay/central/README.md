@@ -44,6 +44,18 @@ enlace **«Reconfigurar»** del panel, o `GET /config`.
 
 El `config.json` lo **borra el factory reset**, devolviendo la central al bring-up.
 
+### Malla Thread automática (dataset fijo, sin CLI)
+
+La central usa un **dataset Thread fijo** del sistema (canal 25, PAN ID `0x1234`, red
+`SCI-Combustion`, ExtPanID y network key conocidos), definido en `thread_mesh.DATASET_FIJO_HEX`
+— el **mismo** que llevan los 3 nodos en su firmware. Al arrancar, el demonio llama a
+`thread_mesh.asegurar_malla()`, que **recrea y levanta la malla automáticamente** si no hay
+dataset activo o el estado es `disabled`/`detached`.
+
+Esto cubre el caso del **factory reset**: aunque borre el dataset, al reiniciarse el servicio
+`central-sci` la central vuelve **sola** a la misma malla, y los nodos se reconectan sin
+reflashear. **El usuario nunca necesita usar `ot-ctl` ni la consola** para la malla.
+
 ### Alcance del bring-up: portal web (sin SoftAP)
 
 El bring-up se realiza a través del **portal web**, con la BeaglePlay conectada a una
@@ -90,9 +102,21 @@ El servicio `factory-reset.service` vigila el **botón USR** de la placa
 4. **Parpadea los 5 LEDs** como señal visual.
 5. Reinicia `ot-daemon` y `central-sci` → la central arranca "en limpio".
 
-Tras el reset, la BeaglePlay queda lista para reconfigurarse en el nuevo sitio.
-Por ahora el WiFi se reconecta por consola (`iwctl`); el portal de configuración
-sin consola (**bring-up / RF-01**) es una fase posterior (levantar SoftAP + web).
+Tras el reset, la BeaglePlay queda sin configurar. La **malla Thread se recrea sola** al
+reiniciar `central-sci` (dataset fijo, ver sección anterior) y el **WiFi se reconfigura por el
+portal web** (bring-up, §3): el usuario no necesita la consola para ninguna de las dos.
+
+## Energy Scan de canal (implementado, no usado para selección automática)
+
+`thread_mesh.energy_scan()` ejecuta `ot-ctl scan energy`, que mide la energía de RF por canal
+(herramienta nativa de OpenThread, pensada para elegir el canal menos congestionado).
+
+**Estado:** la función está **implementada** pero **no se usa para seleccionar el canal
+automáticamente**. El sistema opera con **canal 25 fijo** en el dataset (central y nodos), por
+decisión de alcance: el canal dinámico real exigiría que los nodos hicieran *joining* a la red
+(descubrir el canal) en vez de llevar el dataset fijo, lo que es bastante más complejo y no se
+abordó **por tiempo**. El Energy Scan queda disponible como **herramienta de diagnóstico** del
+espectro; su integración en la selección automática de canal es una mejora futura.
 
 Instalación del servicio del botón:
 

@@ -148,11 +148,19 @@ La central corre **tres servicios systemd** permanentes (arrancan solos en cada 
 - **Panel web** (FastAPI) operativo: estado de malla, nodos, LEDs y acciones (auto-refresco).
 - **5 LEDs de estado** usando los LEDs integrados **USR0–USR4** de la BeaglePlay (por sysfs).
 - **Factory reset por botón USR (RF-02):** pulsación ≥5 s → borra WiFi + dataset + config,
-  parpadea los 5 LEDs y reinicia los servicios. Detección del botón verificada en banco.
+  parpadea los 5 LEDs y reinicia los servicios. Ciclo completo verificado en banco (03/12,
+  con evidencia en log).
+- **Malla Thread automática (sin CLI):** la central usa un **dataset fijo** del sistema (el
+  mismo que los nodos en firmware) y lo **recrea sola al arrancar** si falta. Tras un factory
+  reset, la malla vuelve sola a la misma red; el usuario nunca usa `ot-ctl`.
 - **Bring-up / configuración web (RF-01):** si no hay `config.json`, el panel muestra un
   formulario para definir **WiFi, nombres de zona y umbrales** de cada nodo; al guardar se
-  aplica el WiFi (`iwctl`) y el demonio toma los umbrales sin reiniciar. Verificado en banco.
-- **Energy Scan** de canal disponible desde la central (`thread_mesh.energy_scan()`).
+  aplica el WiFi (`iwctl`) y el demonio toma los umbrales sin reiniciar. Verificado en banco;
+  se accede al portal por USB-C (`http://192.168.7.2:8080/`) o por WiFi.
+- **Energy Scan** de canal **implementado** (`thread_mesh.energy_scan()`) pero **no usado para
+  selección automática**: el canal es **fijo (25)** en el dataset. El canal dinámico real
+  requería *joining* de los nodos (más complejo) y no se abordó **por tiempo**; el scan queda
+  como herramienta de diagnóstico. Mejora futura.
 
 **Pendiente:**
 1. **Integración end-to-end** con los 3 nodos conectados: reflashear, verificar que se unen

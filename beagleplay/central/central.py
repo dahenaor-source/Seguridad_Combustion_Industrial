@@ -208,6 +208,17 @@ class Central:
 async def main() -> None:
     leds = LedPanel()
     leds.set("SISTEMA", True)   # arranque: sistema encendido
+
+    # Opcion A del diseno: asegurar la malla Thread con el dataset FIJO del
+    # sistema de forma automatica (sin CLI). Cubre el caso de un factory reset
+    # que dejo la malla sin configurar: la central vuelve sola a la misma red y
+    # los nodos (con el mismo dataset en firmware) se reconectan sin reflashear.
+    try:
+        st = await asyncio.to_thread(mesh.asegurar_malla)
+        log.info("Estado de la malla tras asegurarla: %s", st)
+    except Exception as exc:
+        log.exception("No se pudo asegurar la malla automaticamente: %s", exc)
+
     ctx = await Context.create_client_context()
     central = Central(ctx, leds)
 

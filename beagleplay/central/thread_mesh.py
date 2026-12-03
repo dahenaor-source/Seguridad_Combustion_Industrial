@@ -22,6 +22,58 @@ log = logging.getLogger("central.mesh")
 # Ruta del binario ot-ctl compilado en la BeaglePlay.
 OT_CTL = "/home/camilo/openthread/build/posix/src/posix/ot-ctl"
 
+# Dataset Thread FIJO de todo el sistema (central + 3 nodos). Es el MISMO que
+# llevan hardcodeado los nodos en su firmware, por eso al aplicarlo la central y
+# los nodos quedan SIEMPRE en la misma malla, incluso tras un factory reset, sin
+# reflashear y sin que el usuario toque la CLI.
+#   canal 25, PAN ID 0x1234, red "SCI-Combustion",
+#   ExtPanID e3cf962da3ab220e, prefijo mesh-local fda6:33e6:935e:c4df,
+#   networkkey 00112233445566778899aabbccddeeff
+# Exportado con `ot-ctl dataset active -x` cuando se creo la red por primera vez.
+DATASET_FIJO_HEX = (
+    "0e08000000000001000035060004001fffe0"
+    "0208e3cf962da3ab220e"
+    "0708fda633e6935ec4df"
+    "0410c8d1bc8c93d99907903beeb3ddee5580"
+    "0c0402a0f7f8"
+    "000300001901021234"
+    "030e5343492d436f6d627573"  # (NetworkName "SCI-Combustion")
+    "74696f6e"
+    "051000112233445566778899aabbccddeeff"
+)
+
+
+def asegurar_malla() -> str:
+    """Garantiza que la central esté en la malla con el dataset FIJO del sistema.
+
+    Idempotente y pensada para el arranque automático (Opción A del diseño): si
+    no hay dataset activo o el estado es disabled/detached, aplica DATASET_FIJO_HEX
+    y levanta Thread. Devuelve el estado final. NO requiere intervencion humana ni
+    CLI: cubre el caso de un factory reset que dejo la malla sin configurar.
+    """
+    st = state()
+    # ¿Hay ya un dataset activo que coincide con el fijo?
+    actual = _run("dataset", "active", "-x")
+    tiene_dataset = DATASET_FIJO_HEX in actual.replace(" ", "").lower()
+
+    if st in ("leader", "router", "child") and tiene_dataset:
+        return st  # ya operativa con el dataset correcto, nada que hacer
+
+    log.warning("Malla sin configurar o con otro dataset (state=%s); aplicando "
+                "dataset fijo del sistema.", st)
+    _run("thread", "stop")
+    _run("dataset", "set", "active", DATASET_FIJO_HEX)
+    _run("ifconfig", "up")
+    _run("thread", "start")
+    import time
+    for _ in range(20):          # esperar hasta ~20 s a que se establezca
+        time.sleep(1)
+        st = state()
+        if st in ("leader", "router", "child"):
+            break
+    log.warning("Malla restaurada: state=%s", st)
+    return st
+
 
 def _run(*args: str, timeout: float = 5.0) -> str:
     """Ejecuta `ot-ctl <args>` y devuelve su stdout (texto)."""

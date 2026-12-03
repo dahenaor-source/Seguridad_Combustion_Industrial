@@ -89,6 +89,17 @@ Durante el ensayo serial previo del Nodo 3 se observaron mensajes de OpenThread 
 
 La arquitectura propone que **una sola entidad coordinadora (la central/Border Router)** mida la energía en canales compatibles, seleccione un canal apropiado y distribuya el dataset Thread. Los ESP32-C6 deben unirse mediante un proceso de commissioning válido y mantener la misma red/canal. No debe permitirse que cada nodo seleccione un canal arbitrario de manera independiente.
 
+> **Decisión de alcance (03/12/2026):** el **Energy Scan está implementado** en la central
+> (`thread_mesh.energy_scan()` → `ot-ctl scan energy`) y puede medir la energía por canal, pero
+> **no se usa para seleccionar el canal de forma automática**. El sistema opera con **canal 25
+> fijo** en un **dataset común** que comparten la central y los 3 nodos (hardcodeado en su
+> firmware). El canal dinámico real exigiría que los nodos hicieran *joining* a la red
+> (descubriendo el canal) en lugar de llevar el dataset fijo, lo cual es notablemente más
+> complejo y **no se abordó por tiempo**. El Energy Scan queda como herramienta de diagnóstico
+> y su uso para la selección automática es una **mejora futura**. Como el dataset es fijo y la
+> central lo **recrea automáticamente** al arrancar, no se requiere comisionado manual ni uso
+> de la CLI por parte del usuario.
+
 Pasos futuros de verificación:
 
 1. Registrar parámetros de BeaglePlay/OTBR y el RCP real; verificar soporte de scan/Spinel.
@@ -102,10 +113,11 @@ Pasos futuros de verificación:
 
 | Prueba | Estado |
 |---|---|
-| Código de nodo con canal inicial 25 | Presente en repositorio |
+| Dataset Thread fijo común (canal 25) en central y nodos | Implementado; central lo recrea sola al arrancar |
+| BeaglePlay en la malla (`leader`, canal 25) con RCP | Observado 02–03/12 |
 | Actividad OpenThread de Nodo 3 por serial | Observada el 30/11 |
-| Confirmación de enlace 3 nodos ↔ BeaglePlay | Pendiente |
-| Energy Scan automático de BeaglePlay | Pendiente |
+| Confirmación de enlace 3 nodos ↔ BeaglePlay | Pendiente (integración end-to-end) |
+| Energy Scan de canal | Implementado como diagnóstico; **no** usado para selección automática (por tiempo) |
 | Convergencia ≤8 s bajo topología redundante | Pendiente |
 | Tráfico CoAP autenticado y cifrado | Pendiente |
 
