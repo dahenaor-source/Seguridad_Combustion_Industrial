@@ -22,8 +22,10 @@ OpenThread (servicio `ot-daemon.service`) para hablar con la malla Thread, y:
 | `central.py` | Demonio: descubrimiento de nodos, sondeo CoAP, lógica diferenciada, LEDs |
 | `web.py` | Panel web FastAPI; arranca el demonio como tarea de fondo (un solo proceso) |
 | `thread_mesh.py` | Interfaz con la malla vía `ot-ctl` (estado, descubrimiento IPv6, energy scan) |
-| `leds.py` | Control de los 5 LEDs por `libgpiod` (degrada a simulado sin GPIO) |
-| `central-sci.service` | Unidad systemd del servicio |
+| `leds.py` | Control de los 5 LEDs USR0–USR4 integrados de la BeaglePlay (por sysfs) |
+| `factory_reset.py` | Vigila el botón USR; pulsación ≥5 s → factory reset (RF-02) |
+| `central-sci.service` | Unidad systemd del demonio + panel web |
+| `factory-reset.service` | Unidad systemd del vigilante del botón USR |
 
 ## Dependencias (ya instaladas en la BeaglePlay)
 
@@ -32,28 +34,49 @@ pip3 install --break-system-packages aiocoap cbor2
 # fastapi, uvicorn y gpiod ya estaban en la imagen.
 ```
 
-## Parametrización de los 5 LEDs
+## Los 5 LEDs de estado (USR integrados)
 
-Edita `leds.py` → `LED_PINS` con los **GPIO físicos reales** donde conectes cada
-LED. Para ver las líneas disponibles en la BeaglePlay:
+Se usan los **5 LEDs USR0–USR4 que la BeaglePlay trae en placa** (no hace falta
+cablear LEDs externos). Se controlan por sysfs (`/sys/class/leds/beaglebone:green:usrN/`).
+
+| LED lógico | LED físico | Significado |
+|-----------|-----------|-------------|
+| `SISTEMA` | usr0 | demonio activo y malla Thread arriba |
+| `NODO1_GAS` | usr1 | gas combustible sobre umbral (Nodo 1) |
+| `NODO2_CO` | usr2 | CO sobre umbral / extractor encendido (Nodo 2) |
+| `ALARMA` | usr3 | alarma de evacuación activa (Nodo 3) |
+| `FALLO` | usr4 | nodo caído o sonda en falla |
+
+Si sysfs no es accesible, el panel sigue en **modo simulado** (solo log). El
+mapeo está en `leds.py` → `LED_SYSFS`.
+
+## Factory reset por botón USR (RF-02)
+
+El servicio `factory-reset.service` vigila el **botón USR** de la placa
+(`gpiochip0` línea 18, `USR_BUTTON`). Al mantenerlo pulsado **≥5 segundos**:
+
+1. Borra el **dataset Thread** (`ot-ctl factoryreset` + `/var/lib/openthread/`).
+2. Borra la **configuración WiFi** guardada por `iwd` (`/var/lib/iwd/`).
+3. Borra la **configuración de la central** (`config.json`).
+4. **Parpadea los 5 LEDs** como señal visual.
+5. Reinicia `ot-daemon` y `central-sci` → la central arranca "en limpio".
+
+Tras el reset, la BeaglePlay queda lista para reconfigurarse en el nuevo sitio.
+Por ahora el WiFi se reconecta por consola (`iwctl`); el portal de configuración
+sin consola (**bring-up / RF-01**) es una fase posterior (levantar SoftAP + web).
+
+Instalación del servicio del botón:
 
 ```bash
-gpiodetect
-gpioinfo
+cd ~/Seguridad_Combustion_Industrial/beagleplay/central
+sudo cp factory-reset.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now factory-reset.service
+sudo systemctl status factory-reset.service --no-pager
 ```
 
-Mapa lógico de los LEDs:
-
-| LED | Color sugerido | Significado |
-|-----|----------------|-------------|
-| `SISTEMA` | verde | demonio activo y malla Thread arriba |
-| `NODO1_GAS` | ámbar | gas combustible sobre umbral (Nodo 1) |
-| `NODO2_CO` | ámbar | CO sobre umbral / extractor encendido (Nodo 2) |
-| `ALARMA` | rojo | alarma de evacuación activa (Nodo 3) |
-| `FALLO` | rojo | nodo caído o sonda en falla |
-
-Si `libgpiod` no puede reservar un pin, el panel sigue funcionando con los LEDs
-en **modo simulado** (solo log), útil para pruebas sin LEDs físicos.
+> **Cuidado:** probar el factory reset borra la red WiFi y cortará tu sesión SSH.
+> Hazlo cuando puedas reconfigurar por consola serie (CP2102) o en el sitio final.
 
 ## Instalación como servicio
 

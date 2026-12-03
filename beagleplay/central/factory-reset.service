@@ -1,0 +1,17 @@
+[Unit]
+Description=Factory reset por boton USR (Seguridad de Combustion Industrial)
+After=multi-user.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/camilo/Seguridad_Combustion_Industrial/beagleplay/central
+Environment=PYTHONUNBUFFERED=1
+# Corre como root: necesita leer el GPIO del boton, borrar /var/lib y
+# reiniciar servicios con systemctl.
+User=root
+ExecStart=/usr/bin/python3 factory_reset.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
