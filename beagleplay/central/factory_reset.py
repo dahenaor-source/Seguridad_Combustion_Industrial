@@ -36,9 +36,12 @@ logging.basicConfig(
 log = logging.getLogger("factory-reset")
 
 # --- Parametros ------------------------------------------------------------
-GPIO_CHIP = "gpiochip0"
-BUTTON_LINE = 18          # linea "USR_BUTTON" (active-low)
-HOLD_SECS = 5.0           # mantener pulsado este tiempo para disparar el reset
+# El boton USR_BUTTON es active-low. Su chip/linea se detectan automaticamente
+# por el nombre "USR_BUTTON"; si no se encuentra, se usan estos valores.
+BUTTON_NAME = "USR_BUTTON"
+GPIO_CHIP = "gpiochip0"    # fallback si no se encuentra por nombre
+BUTTON_LINE = 18           # fallback
+HOLD_SECS = 5.0            # mantener pulsado este tiempo para disparar el reset
 POLL_SECS = 0.1
 
 OT_CTL = "/home/camilo/openthread/build/posix/src/posix/ot-ctl"
@@ -48,45 +51,50 @@ CENTRAL_CONFIG = "/home/camilo/Seguridad_Combustion_Industrial/beagleplay/centra
 # --------------------------------------------------------------------------
 
 
-# ---- Lectura del boton: capa de compatibilidad gpiod v1 / v2 -------------
+def _find_button() -> tuple[str, int]:
+    """Busca el chip y la linea del boton por nombre (USR_BUTTON).
+
+    Recorre /dev/gpiochip* y devuelve (ruta_chip, linea). Si no lo encuentra
+    por nombre, usa el fallback GPIO_CHIP/BUTTON_LINE.
+    """
+    import glob
+    import gpiod
+    for path in sorted(glob.glob("/dev/gpiochip*")):
+        try:
+            chip = gpiod.Chip(path)
+            info = chip.get_info()
+            for off in range(info.num_lines):
+                li = chip.get_line_info(off)
+                if li.name == BUTTON_NAME:
+                    chip.close()
+                    log.info("Boton %s encontrado en %s linea %d",
+                             BUTTON_NAME, path, off)
+                    return path, off
+            chip.close()
+        except Exception:
+            continue
+    log.warning("No se encontro %s por nombre; usando fallback %s linea %d",
+                BUTTON_NAME, GPIO_CHIP, BUTTON_LINE)
+    return f"/dev/{GPIO_CHIP}", BUTTON_LINE
+
+
 class Button:
-    """Lee el boton active-low. Devuelve True cuando esta PRESIONADO."""
+    """Lee el boton active-low con gpiod v2. True = PRESIONADO."""
 
-    def __init__(self, chip: str, line: int):
+    def __init__(self):
         import gpiod
-        self._gpiod = gpiod
-        self._v2 = hasattr(gpiod, "LineSettings") or hasattr(gpiod, "request_lines")
-        if self._v2:
-            self._init_v2(chip, line)
-        else:
-            self._init_v1(chip, line)
-
-    def _init_v1(self, chip, line):
-        g = self._gpiod
-        self._chip = g.Chip(chip)
-        self._line = self._chip.get_line(line)
-        self._line.request(consumer="factory-reset",
-                           type=g.LINE_REQ_DIR_IN)
-        self._mode = "v1"
-
-    def _init_v2(self, chip, line):
-        g = self._gpiod
-        path = f"/dev/{chip}"
-        self._req = g.request_lines(
+        from gpiod.line import Direction
+        path, line = _find_button()
+        self._line_num = line
+        self._req = gpiod.request_lines(
             path,
             consumer="factory-reset",
-            config={line: g.LineSettings(direction=g.line.Direction.INPUT)},
+            config={line: gpiod.LineSettings(direction=Direction.INPUT)},
         )
-        self._line_num = line
-        self._mode = "v2"
 
     def pressed(self) -> bool:
-        # active-low: valor 0 en hardware = boton presionado.
-        if self._mode == "v1":
-            return self._line.get_value() == 0
-        vals = self._req.get_values([self._line_num])
-        val = vals[0]
-        # En v2 el valor es un enum Value; 0/INACTIVE = presionado (active-low).
+        # active-low: nivel 0 (INACTIVE) en hardware = boton presionado.
+        val = self._req.get_value(self._line_num)
         return int(getattr(val, "value", val)) == 0
 
 
@@ -98,14 +106,16 @@ def _run(cmd: list[str], timeout: float = 10.0) -> None:
         log.error("comando %s fallo: %s", cmd, exc)
 
 
-def factory_reset(leds: LedPanel) -> None:
+def factory_reset() -> None:
     log.warning("=== FACTORY RESET DISPARADO (boton >= %.0fs) ===", HOLD_SECS)
 
-    # Señal visual: parpadeo de los 5 LEDs.
+    # Señal visual: parpadeo de los 5 LEDs. Se crea el panel solo aqui para no
+    # competir con central-sci por los LEDs durante la operacion normal.
     try:
+        leds = LedPanel()
         leds.blink_all(veces=8, intervalo=0.2)
     except Exception:
-        pass
+        leds = None
 
     # 1. Dataset Thread: factoryreset del stack + borrar almacenamiento.
     log.warning("Borrando dataset Thread...")
@@ -143,19 +153,18 @@ def factory_reset(leds: LedPanel) -> None:
 
     log.warning("=== FACTORY RESET COMPLETADO ===")
     # Dejar los LEDs apagados salvo los que vuelva a poner la central.
-    leds.all_off()
+    if leds is not None:
+        leds.all_off()
 
 
 def main() -> None:
-    leds = LedPanel()
     try:
-        button = Button(GPIO_CHIP, BUTTON_LINE)
+        button = Button()
     except Exception as exc:
         log.error("No se pudo abrir el boton USR (%s). Servicio inactivo.", exc)
         return
 
-    log.info("Vigilando boton USR (linea %d). Mantener %.0fs para factory reset.",
-             BUTTON_LINE, HOLD_SECS)
+    log.info("Vigilando boton USR. Mantener %.0fs para factory reset.", HOLD_SECS)
 
     held_since: float | None = None
     while True:
@@ -165,7 +174,7 @@ def main() -> None:
                     held_since = time.monotonic()
                     log.info("Boton USR presionado; mantener %.0fs...", HOLD_SECS)
                 elif time.monotonic() - held_since >= HOLD_SECS:
-                    factory_reset(leds)
+                    factory_reset()
                     held_since = None
                     # anti-rebote: esperar a soltar
                     while button.pressed():
