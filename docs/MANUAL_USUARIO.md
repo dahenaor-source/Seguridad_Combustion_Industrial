@@ -1,6 +1,10 @@
 # Manual de usuario y procedimientos — TunnelSafe Mesh
 
-**Versión documental 30/11/2026.** **Estado:** manual de flujo **diseñado**, con BeaglePlay, portal y botón de restablecimiento **pendientes de integración**. No presentar como funcional hasta ejecutar PV-01 y PV-02.
+**Versión documental 03/12/2026.** **Estado:** la central (BeaglePlay) tiene el **portal web de
+configuración (RF-01)** y el **factory reset por botón USR (RF-02)** implementados y observados
+en banco; la **integración con los 3 nodos** (telemetría y actuación end-to-end) y la
+verificación cruzada quedan pendientes. Los procedimientos de las §3 y §5 describen el
+funcionamiento real; el estado por caso está en la matriz de verificación.
 
 ## 1. Público y seguridad
 
@@ -10,23 +14,44 @@ Dirigido a operador no experto que instala una **maqueta académica** en una mes
 
 | Equipo | Función visible | Comprobación necesaria |
 |---|---|---|
-| BeaglePlay | Unidad central Linux con LED de estado y panel web | implementación compañeros, Wi-Fi, RCP y servicio |
+| BeaglePlay | Unidad central Linux: 5 LEDs USR de estado, panel web (puerto 8080), botón USR de reset | acceso por WiFi o USB-C (`192.168.7.2`); RCP ESP32-C6 por USB |
 | N1 | Sensor de gas combustible + relé con **dos LEDs que simulan válvula** | los LEDs no prueban seguridad de gas real |
 | N2 | Sensor de CO, temperatura BMP180 y extractor demostrativo | coherencia de umbral y extractor físico |
 | N3 | Sensor de CO, LED convencional + buzzer | en banco se observó alarma local y recuperación |
 
-## 3. Bring-up guiado (procedimiento previsto RF-01)
+## 3. Bring-up: configuración desde la web (RF-01)
 
-**Prerrequisitos:** montaje inspeccionado y autorización de energización, BeaglePlay con el servicio nuevo instalado y antena/RCP Thread verificados. **No realizar todavía sin ese firmware**.
+La central se configura desde un **portal web** servido por la BeaglePlay en el puerto
+**8080**. Al primer arranque (o tras un factory reset) no hay configuración guardada y el
+portal muestra un **formulario** para definir la red WiFi, los nombres de zona y los umbrales
+de cada nodo. Al guardar, la BeaglePlay se conecta a la WiFi indicada y pasa a modo panel.
 
-1. Alimentar la central y esperar LED indicativo de configuración inicial.
-2. Desde móvil/PC, buscar la red local anunciada por el equipo (nombre provisional `TunnelSafe-Setup`).
-3. Abrir el asistente web indicado en la etiqueta o documentación del instalador; **URL/IP concreta por fijar por el equipo BeaglePlay**.
-4. Registrar zona/recinto, identificadores de nodos, configuración de red, opciones de accesibilidad y parámetros no peligrosos.
-5. Guardar, esperar confirmación, verificar que el panel muestra al menos un nodo y su telemetría.
-6. Capturar cronómetro del proceso completo, errores y versión de firmware.
+### 3.1 Cómo llegar al portal en un sitio nuevo (sin WiFi configurado)
 
-**Criterio de aceptación propuesto:** acceso al punto de configuración <20 s y primer nodo visible en <3 min sin consola; ambos **pendientes de medición**. Esta es la secuencia requerida por la rúbrica, no una función ya comprobada.
+Como la central aún no conoce la WiFi del sitio nuevo, se accede al portal por el **cable
+USB-C** (no requiere WiFi ni consola de comandos):
+
+1. Conectar el **USB-C de la BeaglePlay a un PC** con un cable de datos y alimentar la central.
+2. El PC reconoce la BeaglePlay como un adaptador de red USB (la central queda en la IP fija
+   **`192.168.7.2`**).
+3. Abrir en el navegador del PC:  **`http://192.168.7.2:8080/`**
+4. En el formulario, escribir el **nombre (SSID) y la contraseña de la WiFi** del sitio, los
+   nombres de zona y, si se desea, ajustar los umbrales.
+5. Pulsar **«Guardar y aplicar»**. La central guardará la configuración y se conectará a esa WiFi.
+6. A partir de ahí, el panel queda accesible por WiFi en `http://<IP_de_la_central>:8080/`
+   (la IP que el router le asigne; también se puede seguir viendo por USB en `192.168.7.2`).
+
+### 3.2 Reconfigurar cuando ya está en una red
+
+Si la central ya está en una WiFi y el PC está en la misma red, se entra directo a
+`http://<IP_de_la_central>:8080/` y se usa el enlace **«Reconfigurar»** del panel (o
+`http://<IP>:8080/config`) para cambiar WiFi, zonas o umbrales.
+
+> **Nota de alcance:** la central **no crea su propia red WiFi** (no hay SoftAP), por eso la
+> primera configuración en un sitio nuevo se hace por **USB-C** (vía §3.1) o, alternativamente,
+> por consola serie. Es una decisión de diseño del equipo; no afecta la operación una vez
+> configurada. Las redes institucionales pueden tener *aislamiento de clientes* que impida
+> ver el panel por WiFi entre dos equipos; en ese caso usar la vía USB-C.
 
 ## 4. Operación normal (pendiente de integración)
 
@@ -36,18 +61,25 @@ Dirigido a operador no experto que instala una **maqueta académica** en una mes
 - N3: LED convencional y buzzer señalan alarma por orden o condición local; prueba local completada parcialmente.
 - Si ocurre falla o comportamiento inesperado, detener demostración y solicitar inspección; no modificar soldaduras mientras haya energía.
 
-## 5. Factory reset (procedimiento previsto RF-02)
+## 5. Factory reset por botón USR (RF-02)
 
-**PENDIENTE del servicio BeaglePlay.** El esquema exige un botón físico identificado `USR` que al mantenerse ≥5 s borre la configuración correspondiente, señalice el reset y regrese a bring-up. La acción real deberá:
+La central tiene un servicio (`factory-reset.service`) que vigila el **botón USR** de la
+BeaglePlay. Para restablecer la central a "de fábrica" (por ejemplo, al llevarla a un sitio
+nuevo o reasignar zonas):
 
-1. Detectar y registrar pulsación validada de ≥5 s con API GPIO adecuada.
-2. Poner salidas en estado seguro antes de tocar configuración.
-3. Eliminar **solo** los datos previstos, no borrar archivos de sistema operativo ni claves ajenas.
-4. Ejecutar reset/recomisionamiento Thread conforme al RCP efectivamente instalado.
-5. Reiniciar el asistente y verificar que se puede realizar un nuevo bring-up.
-6. Registrar fecha, logs, pantalla y verificador independiente.
+1. Con la central encendida, **mantener pulsado el botón USR durante al menos 5 segundos**.
+2. Los **5 LEDs USR parpadean** como confirmación de que el reset se está ejecutando.
+3. La central borra la **WiFi guardada**, el **dataset de la malla Thread** y su
+   **configuración** (`config.json`), y reinicia sus servicios.
+4. Al volver, la central queda **sin configurar**: el portal mostrará de nuevo el formulario
+   de bring-up (§3). Reconfigurar siguiendo §3.1 (por USB-C).
 
-No seguir esta receta sobre hardware sin revisar: es una **especificación de aceptación**, no una secuencia de comandos garantizada.
+**Qué borra y qué no:** elimina únicamente la configuración de red, el dataset Thread y los
+ajustes de la central; **no** toca el sistema operativo ni los programas. Si se suelta el
+botón antes de 5 s, el reset **se cancela** y no pasa nada.
+
+> Tras el factory reset se pierde la conexión WiFi (es lo esperado). Para reconfigurar,
+> usar la vía **USB-C** del apartado §3.1.
 
 ## 6. Mantenimiento y solución de problemas
 
