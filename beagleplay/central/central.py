@@ -34,6 +34,7 @@ from aiocoap import Context, Message, Code
 
 from leds import LedPanel
 import thread_mesh as mesh
+import config
 
 logging.basicConfig(
     level=logging.INFO,
@@ -45,12 +46,8 @@ log = logging.getLogger("central")
 POLL_SEG = 3.0            # periodo de sondeo de los nodos
 NODO_TIMEOUT_SEG = 15.0   # sin respuesta -> nodo considerado caido
 
-# Umbrales (deben coincidir con el firmware de cada nodo).
-UMBRAL_GAS_CORTE = 35.0       # Nodo 1: cortar gas
-UMBRAL_GAS_ALERTA = 28.0      # Nodo 1: alerta
-UMBRAL_CO_EXTRACCION = 18.0   # Nodo 2: encender extractor
-UMBRAL_CO_ALARMA = 45.0       # Nodo 3: alarma de evacuacion
-UMBRAL_TEMP_ALERTA = 60.0     # Nodo 2: sobretemperatura (C)
+# Los UMBRALES ya no son constantes: se leen de config.json en cada ciclo
+# (editables desde la web). Los valores por defecto viven en config.DEFAULTS.
 
 # Tipos de nodo segun la clave "t" del CBOR de telemetria.
 TIPO_TREN_GAS = 1
@@ -137,6 +134,9 @@ class Central:
         gas_alto = gas_corte = co_alto = temp_alta = False
         alarma = fallo = False
 
+        # Umbrales editables desde la web (config.json); se leen cada ciclo.
+        u = config.load()["umbrales"]
+
         # Evaluar telemetria de cada nodo.
         for ip, meta in self.nodos.items():
             if meta["caido"]:
@@ -148,20 +148,20 @@ class Central:
                 fallo = True
             if tipo == TIPO_TREN_GAS:
                 g = float(d.get("g", 0))
-                if g >= UMBRAL_GAS_ALERTA:
+                if g >= u["gas_alerta"]:
                     gas_alto = True
-                if g >= UMBRAL_GAS_CORTE:
+                if g >= u["gas_corte"]:
                     gas_corte = True
             elif tipo == TIPO_HORNO:
                 c = float(d.get("c", 0))
                 t = float(d.get("T", 0))
-                if c >= UMBRAL_CO_EXTRACCION:
+                if c >= u["co_extraccion"]:
                     co_alto = True
-                if t >= UMBRAL_TEMP_ALERTA:
+                if t >= u["temp_alerta"]:
                     temp_alta = True
             elif tipo == TIPO_PASILLO:
                 c = float(d.get("c", 0))
-                if c >= UMBRAL_CO_ALARMA:
+                if c >= u["co_alarma"]:
                     co_alto = True
                     alarma = True
 

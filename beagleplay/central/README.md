@@ -20,18 +20,37 @@ OpenThread (servicio `ot-daemon.service`) para hablar con la malla Thread, y:
 | Archivo | Función |
 |---------|---------|
 | `central.py` | Demonio: descubrimiento de nodos, sondeo CoAP, lógica diferenciada, LEDs |
-| `web.py` | Panel web FastAPI; arranca el demonio como tarea de fondo (un solo proceso) |
+| `web.py` | Panel web FastAPI + portal de configuración (bring-up); arranca el demonio |
+| `config.py` | Lee/escribe `config.json` (WiFi, zonas, umbrales); aplica WiFi con iwctl |
 | `thread_mesh.py` | Interfaz con la malla vía `ot-ctl` (estado, descubrimiento IPv6, energy scan) |
 | `leds.py` | Control de los 5 LEDs USR0–USR4 integrados de la BeaglePlay (por sysfs) |
 | `factory_reset.py` | Vigila el botón USR; pulsación ≥5 s → factory reset (RF-02) |
 | `central-sci.service` | Unidad systemd del demonio + panel web |
 | `factory-reset.service` | Unidad systemd del vigilante del botón USR |
 
+## Bring-up: configuración desde la web (RF-01)
+
+Si no existe `config.json` (primer arranque o tras un factory reset), la central
+está **sin configurar** y la raíz del panel (`/`) muestra un **formulario de
+configuración** en vez del tablero. Desde la web se define:
+
+- **Red WiFi** (SSID + contraseña) — para reconfigurar al cambiar de sitio.
+- **Nombres de zona** de cada nodo.
+- **Umbrales** de cada nodo (editables; el demonio los lee en cada ciclo sin reiniciar).
+
+Al guardar, se escribe `config.json`, se marca como configurada y se intenta
+conectar al WiFi indicado con `iwctl`. Para reconfigurar aunque ya esté lista:
+enlace **«Reconfigurar»** del panel, o `GET /config`.
+
+El `config.json` lo **borra el factory reset**, devolviendo la central al bring-up.
+
 ## Dependencias (ya instaladas en la BeaglePlay)
 
 ```bash
-pip3 install --break-system-packages aiocoap cbor2
+# Para root (el servicio corre como root):
+sudo pip3 install --break-system-packages aiocoap cbor2 python-multipart
 # fastapi, uvicorn y gpiod ya estaban en la imagen.
+# python-multipart es necesario para procesar el formulario de configuracion.
 ```
 
 ## Los 5 LEDs de estado (USR integrados)
