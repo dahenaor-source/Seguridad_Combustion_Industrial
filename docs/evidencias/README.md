@@ -2,6 +2,8 @@
 
 **Fecha de las nueve fotografías y el video:** 30/11/2026, según los archivos aportados por el equipo. **Clasificación:** inspección visual y contraste con los README de los tres nodos.
 
+**Registros seriales y funcionales:** [integración de la malla con los 3 nodos y la central, 04/12/2026](INTEGRACION_MALLA_3NODOS_2026-12-04.md), [integración de los nodos, 03/12/2026](INTEGRACION_NODOS_2026-12-03.md), [monitor y arranque seguro del Nodo 1, 04/12/2026](NODO1_MONITOR_SERIAL_2026-12-04.md), [log original de monitor del Nodo 1, 04/12/2026](NODO1_MONITOR_SERIAL_2026-12-04.txt), [log original de monitor del Nodo 3, 03/12/2026](NODO3_MONITOR_SERIAL_2026-12-03.txt), [diagnóstico eléctrico del Nodo 1, 30/11/2026](NODO1_DIAGNOSTICO_2026-11-30.md), [prueba serial local del Nodo 3, 30/11/2026](NODO3_PRUEBA_SERIAL_2026-11-30.md).
+
 > Las imágenes prueban que existen montajes físicos y muestran componentes. No validan por sí solas voltajes, programación, exactitud de sensores, respuesta de actuadores ni comunicación Thread con BeaglePlay. La validación se registra por separado en la matriz y los logs.
 
 ## Evidencia general del sistema

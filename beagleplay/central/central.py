@@ -77,6 +77,11 @@ STATE: dict = {
     "demanda": {"alarma": False, "extraccion": False, "corte_gas": False},
 }
 
+# Instancia activa del controlador, publicada por main() al arrancar. El panel
+# web (web.py) la usa para acciones del operador como el rearme de la valvula.
+# Es None mientras el demonio aun no ha construido el objeto Central.
+INSTANCIA: "Central | None" = None
+
 
 def _registrar_accion(texto: str, ok: bool = True) -> None:
     STATE["acciones"].insert(0, {"t": time.time(), "msg": texto, "ok": ok})
@@ -175,6 +180,30 @@ class Central:
         self._informe: dict = {}
         self._mesh_state = "unknown"
         self._error_configuracion_malla = error_configuracion_malla
+        # Rearme manual de la valvula del Nodo 1 (RF-12): el panel web pone esta
+        # bandera al pulsar "Rearmar / Abrir valvula". El ciclo de control la
+        # consume una vez enviando PUT /act/cutoff 0. No hay reapertura
+        # automatica: abrir la valvula es siempre un acto deliberado del operador.
+        self._rearme_valvula_solicitado = False
+        self._ultimo_rearme: dict = {}
+
+    def solicitar_rearme_valvula(self) -> dict:
+        """Marca una solicitud de rearme/apertura de la valvula del Nodo 1.
+
+        La invoca el panel web. El envio real (PUT /act/cutoff 0) ocurre en el
+        proximo ciclo de aplicar_logica, y el firmware del nodo puede rechazarlo
+        (4.03) si aun hay condicion de peligro vigente. Devuelve un acuse simple
+        para el panel; el resultado efectivo se refleja luego en la telemetria
+        (v=0) y en el historial de acciones.
+        """
+        hay_nodo1 = any(m["tipo"] == 1 and not m["caido"]
+                        for m in self.nodos.values())
+        if not hay_nodo1:
+            return {"ok": False, "mensaje": "Nodo 1 no disponible en la malla"}
+        self._rearme_valvula_solicitado = True
+        _registrar_accion("Rearme de valvula solicitado desde el panel web")
+        return {"ok": True, "mensaje": "Rearme solicitado; se enviara en el "
+                "proximo ciclo (el nodo puede rechazarlo si hay peligro)"}
 
     async def refrescar_nodos(self) -> None:
         # Un router vecino no se presenta como nodo hasta responder /env/air
@@ -346,7 +375,19 @@ class Central:
 
         c = self._condiciones
         extraccion = c["co2"] or c["co3"] or c["temp2"]
-        alarma = c["gas"] or extraccion
+        # Aviso al pasillo cuando la valvula del Nodo 1 se cierra POR UNA CAUSA
+        # vigente (gas en corte o falla de sonda del Nodo 1), no por el simple
+        # estado cerrado. La valvula arranca cerrada por seguridad y se mantiene
+        # cerrada hasta el rearme manual: ese estado inicial NO debe disparar la
+        # evacuacion. Pero un cierre causado por gas o por una sonda en falla si
+        # es una emergencia y debe avisar al pasillo, aunque el indice de gas ya
+        # no supere el umbral de corte (p. ej. cierre preventivo por sonda).
+        nodo1_falla = any(m["datos"].get("f") or m["datos"].get("q", 0)
+                          for _, m in grupos[1])
+        valvula_cerrada_con_causa = (
+            any(m["datos"].get("v") == 1 for _, m in grupos[1])
+            and (c["gas"] or nodo1_falla))
+        alarma = c["gas"] or extraccion or valvula_cerrada_con_causa
         razones = []
         etiquetas = {
             "gas": "Gas combustible en Nodo 1",
@@ -360,6 +401,8 @@ class Central:
                                  bool(validos[{"gas": 1, "co2": 2, "co3": 3}[key]]))
                 sufijo = "" if fuente_valida else " (conservada: falta lectura valida)"
                 razones.append(etiquetas[key] + sufijo)
+        if valvula_cerrada_con_causa and not c["gas"]:
+            razones.append("Valvula del Nodo 1 cerrada por falla de sonda (aviso al pasillo)")
         if c["gas"] and extraccion:
             avisos.append("Gas y demanda de extraccion simultaneos: el prototipo no "
                           "implementa un enclavamiento global del extractor")
@@ -369,9 +412,24 @@ class Central:
         # cancelar a ciegas una orden conservada por un firmware tras un reinicio.
         todos_sanos = all(len(grupos[t]) == 1 and bool(validos[t]) for t in (1, 2, 3))
         self._confirmar_estado_reportado()
-        for ip, _ in grupos[1]:
+        for ip, meta in grupos[1]:
             if c["gas"]:
                 await self._ordenar(ip, "act/cutoff", 1, "Corte de gas")
+                # Un corte vigente invalida cualquier rearme pendiente.
+                self._rearme_valvula_solicitado = False
+            elif self._rearme_valvula_solicitado:
+                # Rearme manual (PUT 0) SOLO por solicitud explicita del panel y
+                # sin demanda de corte por gas. El firmware igualmente rechaza el
+                # rearme (4.03) si su sonda local esta en falla o el gas supera el
+                # umbral de corte; ese resultado se vera en la telemetria (v).
+                ok = await coap_put_int(self.ctx, ip, "act/cutoff", 0)
+                self._rearme_valvula_solicitado = False
+                self._ultimo_rearme = {"t": time.time(), "ok": ok, "ip": ip}
+                self._olvidar_ordenes(ip)   # el corte previo deja de estar vigente
+                _registrar_accion(
+                    f"Rearme/apertura de valvula enviado a {ip}"
+                    + ("" if ok else " (sin ACK; el nodo pudo rechazarlo)"),
+                    ok=ok)
             # Nunca PUT 0 automatico: la reapertura requiere rearme deliberado.
         for tipo, path, deseado, nombre in (
             (2, "act/extractor", extraccion, "Extractor"),
@@ -420,7 +478,9 @@ class Central:
             "error_configuracion_malla": self._error_configuracion_malla,
             "advertencias": avisos,
             "umbrales_efectivos": dict(self._umbrales),
-            "demanda": {"alarma": alarma, "extraccion": extraccion, "corte_gas": c["gas"]},
+            "demanda": {"alarma": alarma, "extraccion": extraccion,
+                        "corte_gas": c["gas"],
+                        "valvula_cerrada_con_causa": valvula_cerrada_con_causa},
         }
         return {
             "SISTEMA": mesh_ok,
@@ -479,6 +539,8 @@ async def main() -> None:
             leds.set("FALLO", True)
             await asyncio.sleep(5.0)
     central = Central(ctx, leds, error_configuracion_malla)
+    global INSTANCIA
+    INSTANCIA = central   # publicar para acciones del panel web (rearme, etc.)
 
     log.info("Demonio de la central arrancado. Sondeando cada %.0f s.", POLL_SEG)
 

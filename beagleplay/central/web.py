@@ -112,6 +112,25 @@ async def api_estado() -> JSONResponse:
                          "hora_servidor": datetime.now(_TZ).isoformat()})
 
 
+@app.post("/api/valvula/rearmar")
+async def api_rearmar_valvula() -> JSONResponse:
+    """Rearme/apertura manual de la valvula del Nodo 1 (RF-12).
+
+    No hay reapertura automatica: abrir la valvula es un acto deliberado del
+    operador. Este endpoint solo SOLICITA el rearme; el envio real (PUT
+    /act/cutoff 0) lo hace el ciclo de control, y el nodo puede rechazarlo
+    (4.03) si aun hay condicion de peligro. El resultado efectivo se ve luego
+    en la telemetria (v=0) del Nodo 1.
+    """
+    ctrl = central.INSTANCIA
+    if ctrl is None:
+        return JSONResponse(
+            {"ok": False, "mensaje": "El controlador aun no esta listo"},
+            status_code=503)
+    resultado = ctrl.solicitar_rearme_valvula()
+    return JSONResponse(resultado, status_code=200 if resultado["ok"] else 409)
+
+
 def _form_html(cfg: dict, mensaje: str = "") -> str:
     u = {k: escape(str(v), quote=True) for k, v in cfg["umbrales"].items()}
     z = {k: escape(str(v), quote=True) for k, v in cfg["zonas"].items()}
@@ -299,6 +318,65 @@ def _fila_nodo(ip: str, n: dict, edad_panel: float | None) -> str:
     )
 
 
+def _control_valvula_html(s: dict) -> str:
+    """Boton de rearme/apertura de la valvula del Nodo 1 (RF-12).
+
+    La valvula arranca cerrada y no se reabre sola; este boton envia un rearme
+    manual (PUT /act/cutoff 0) que el nodo puede rechazar si hay peligro vigente.
+    """
+    nodo1 = next((n for n in s.get("nodos", {}).values() if n.get("tipo") == 1),
+                 None)
+    if nodo1 is None:
+        return ("<p class='muted'>Nodo 1 (tren de gas) no presente en la malla; "
+                "el rearme de valvula estara disponible cuando se conecte.</p>")
+    d = nodo1.get("datos", {})
+    caido = nodo1.get("caido", True)
+    v = d.get("v")
+    peligro = bool(d.get("f")) or (d.get("g") is not None
+                                   and d.get("g", 0) >= (
+                                       s.get("umbrales_efectivos", {})
+                                       .get("gas_corte", 35)))
+    if v == 1:
+        estado = "<span class='led on'>VALVULA CERRADA</span>"
+    elif v == 0:
+        estado = "<span class='led off'>VALVULA ABIERTA</span>"
+    else:
+        estado = "<span class='muted'>estado de valvula desconocido</span>"
+    nota = ""
+    if caido:
+        nota = ("<p class='warn'>El Nodo 1 no responde; el rearme no surtira "
+                "efecto hasta que vuelva a la malla.</p>")
+    elif v == 1 and peligro:
+        nota = ("<p class='warn'>Hay condicion de peligro vigente (sonda en falla "
+                "o gas sobre el corte). El nodo rechazara el rearme hasta que la "
+                "zona sea segura.</p>")
+    boton_dis = " disabled" if caido else ""
+    return f"""
+ <p>Valvula del Nodo 1: {estado}</p>
+ {nota}
+ <p class="muted">La valvula arranca cerrada y no se reabre automaticamente.
+ Pulse el boton solo tras verificar que la zona es segura; el nodo mantiene su
+ propia proteccion y puede rechazar la apertura.</p>
+ <button id="btn-rearme"{boton_dis}
+   onclick="rearmarValvula()">Rearmar / Abrir valvula del Nodo 1</button>
+ <span id="rearme-msg" class="muted"></span>
+ <script>
+ async function rearmarValvula() {{
+   var b = document.getElementById('btn-rearme');
+   var m = document.getElementById('rearme-msg');
+   b.disabled = true; m.textContent = ' Enviando solicitud...';
+   try {{
+     var r = await fetch('/api/valvula/rearmar', {{method: 'POST'}});
+     var j = await r.json();
+     m.textContent = ' ' + (j.mensaje || (j.ok ? 'Solicitado' : 'No se pudo'));
+   }} catch (e) {{
+     m.textContent = ' Error de red al solicitar el rearme';
+   }}
+   setTimeout(function(){{ b.disabled = false; }}, 4000);
+ }}
+ </script>"""
+
+
 def _panel_html(cfg: dict) -> str:
     s = central.STATE
     z = cfg["zonas"]
@@ -358,6 +436,9 @@ def _panel_html(cfg: dict) -> str:
  </table></div>
  <p class="muted">ON/OFF indica lo que reporta el firmware. No confirma el movimiento
  del ventilador ni la conmutacion fisica del rele. Un nodo sin respuesta muestra datos anteriores.</p>
+
+ <h2>Control del operador</h2>
+ {_control_valvula_html(s)}
 
  <h2>Ultimas ordenes y respuestas CoAP · {escape(ZONA_HORARIA)}</h2>
  <ul>{acciones}</ul>

@@ -1,0 +1,208 @@
+  idf.py build
+Executing action: monitor
+Running idf_monitor in directory /home/ismael/Seguridad_Combustion_Industrial/firmware/nodo3_pasillo
+Executing "/home/ismael/.espressif/python_env/idf6.2_py3.12_env/bin/python /home/ismael/esp/esp-idf/tools/idf_monitor.py -p /dev/ttyACM1 -b 115200 --toolchain-prefix riscv32-esp-elf- --target esp32c6 --revision 0 --decode-panic backtrace /home/ismael/Seguridad_Combustion_Industrial/firmware/nodo3_pasillo/build/nodo3_pasillo.elf /home/ismael/Seguridad_Combustion_Industrial/firmware/nodo3_pasillo/build/bootloader/bootloader.elf -m '/home/ismael/.espressif/python_env/idf6.2_py3.12_env/bin/python' '/home/ismael/esp/esp-idf/tools/idf.py' '-p' '/dev/ttyACM1'"...
+--- esp-idf-monitor 1.11.0 on /dev/ttyACM1 115200
+--- Quit: Ctrl+] | Menu: Ctrl+T | Help: Ctrl+T followed by Ctrl+H
+�KK�krkkzk�R�kc���ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0x1 (POWERON),boot:0x7c (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875720,len:0x16d0
+load:0x4086c110,len:0xefc
+--- 0x4086c110: esp_bootloader_get_description at /home/ismael/esp/esp-idf54/components/esp_bootloader_format/esp_bootloader_desc.c:34
+load:0x4086e610,len:0x3070
+--- 0x4086e610: esp_flash_encryption_enabled at /home/ismael/esp/esp-idf54/components/bootloader_support/src/flash_encrypt.c:89
+entry 0x4086c11a
+--- 0x4086c11a: call_start_cpu0 at /home/ismael/esp/esp-idf54/components/bootloader/subproject/main/bootloader_start.c:27
+I (23) boot: ESP-IDF 7c98bd287b3 2nd stage bootloader
+I (24) boot: compile time Dec  3 2026 00:37:31
+I (24) boot: chip revision: v0.2
+I (24) boot: efuse block revision: v0.3
+I (28) boot.esp32c6: SPI Speed      : 80MHz
+I (31) boot.esp32c6: SPI Mode       : DIO
+I (35) boot.esp32c6: SPI Flash Size : 2MB
+I (39) boot: Enabling RNG early entropy source...
+I (43) boot: Partition Table:
+I (46) boot: ## Label            Usage          Type ST Offset   Length
+I (52) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (59) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (65) boot:  2 factory          factory app      00 00 00010000 00100000
+I (72) boot: End of partition table
+I (75) esp_image: segment 0: paddr=00010020 vaddr=420b0020 size=1eda0h (126368) map
+I (106) esp_image: segment 1: paddr=0002edc8 vaddr=40800000 size=01250h (  4688) load
+I (108) esp_image: segment 2: paddr=00030020 vaddr=42000020 size=abe8ch (704140) map
+I (242) esp_image: segment 3: paddr=000dbeb4 vaddr=40801250 size=13014h ( 77844) load
+I (260) esp_image: segment 4: paddr=000eeed0 vaddr=50000000 size=0001ch (    28) load
+I (264) boot: Loaded app from partition at offset 0x10000
+I (265) boot: Disabling RNG early entropy source...
+I (277) cpu_start: Unicore app
+I (286) cpu_start: GPIO 17 and 16 are used as console UART I/O pins
+I (286) cpu_start: Pro cpu start user code
+I (286) cpu_start: cpu freq: 160000000 Hz
+I (288) app_init: Application information:
+I (292) app_init: Project name:     nodo3_pasillo
+I (296) app_init: App version:      c1646a8-dirty
+I (301) app_init: Compile time:     Dec  3 2026 12:33:06
+I (306) app_init: ELF file SHA256:  3d434d898...
+I (310) app_init: ESP-IDF:          7c98bd287b3
+I (314) efuse_init: Min chip rev:     v0.0
+I (318) efuse_init: Max chip rev:     v0.99
+I (322) efuse_init: Chip rev:         v0.2
+I (326) heap_init: Initializing. RAM available for dynamic allocation:
+I (332) heap_init: At 4081D2C0 len 0005F350 (380 KiB): RAM
+I (338) heap_init: At 4087C610 len 00002F54 (11 KiB): RAM
+I (343) heap_init: At 5000001C len 00003FCC (15 KiB): RTCRAM
+I (349) spi_flash: detected chip: generic
+I (352) spi_flash: flash io: dio
+W (355) spi_flash: Detected size(4096k) larger than the size in the binary image header(2048k). Using the size in the binary image header.
+I (367) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (373) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (380) coexist: coex firmware version: f5cea85
+I (384) coexist: coexist rom version 5b8dcfa
+I (388) main_task: Started on CPU0
+I (388) main_task: Calling app_main()
+I (398) nodo3_pasillo: === NODO 3 - Pasillo de Operarios y Baliza ===
+I (398) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0
+I (408) gpio: GPIO[11]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0
+I (408) gpio: GPIO[3]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0
+I (418) OPENTHREAD: Host connection mode none
+I (428) phy_init: phy_version 345,552b044,Jul 14 2026,10:37:00
+I (508) phy: libbtbb version: e4897a5, Jul 14 2026, 10:37:04
+I(518) OPENTHREAD:[I] CslTxScheduler: Set frame request ahead: 20000 usec
+I(518) OPENTHREAD:[I] ChildSupervsn-: Timeout: 0 -> 190
+I(518) OPENTHREAD:[I] Settings------: Read NetworkInfo {rloc:0x2800, extaddr:026390c7d2214495, role:router, mode:0x0f, version:5, keyseq:0x0, ...
+I(528) OPENTHREAD:[I] Settings------: ... pid:0x6d5bd228, mlecntr:0x1cec, maccntr:0x1e76, mliid:226ec7c694ea05d1}
+I (538) OPENTHREAD: OpenThread attached to netif
+I(548) OPENTHREAD:[I] Settings------: Saved ActiveDataset
+I(548) OPENTHREAD:[I] DatasetManager: Active dataset set
+I(558) OPENTHREAD:[I] Mle-----------: PeriodicParentSearch: (Re)starting timer for check interval
+> I (558) nodo3_pasillo: Recursos CoAP registrados: /env/air  /act/alarm
+I(568) OPENTHREAD:[N] Mle-----------: Role disabled -> detached
+I(578) OPENTHREAD:[I] Mle-----------: Attempting to restore prev role: router
+I (578) OPENTHREAD: OpenThread enter mainloop
+I(588) OPENTHREAD:[I] Notifier------: StateChanged (0x111fd33d) [Ip6+ Role LLAddr MLAddr Rloc+ KeySeqCntr NetData Ip6Mult+ Channel PanId ...
+I(598) OPENTHREAD:[I] Notifier------: StateChanged (0x111fd33d) ... NetName ExtPanId NetworkKey PSKc SecPolicy NetifState ActDset]
+I(608) OPENTHREAD:[I] Settings------: Read NetworkInfo {rloc:0x2800, extaddr:026390c7d2214495, role:router, mode:0x0f, version:5, keyseq:0x0, ...
+I(628) OPENTHREAD:[I] Settings------: ... pid:0x6d5bd228, mlecntr:0x1cec, maccntr:0x1e76, mliid:226ec7c694ea05d1}
+I(648) OPENTHREAD:[I] Settings------: Saved NetworkInfo {rloc:0x2800, extaddr:026390c7d2214495, role:router, mode:0x0f, version:5, keyseq:0x0, ...
+I(648) OPENTHREAD:[I] Settings------: ... pid:0x6d5bd228, mlecntr:0x20d4, maccntr:0x225e, mliid:226ec7c694ea05d1}
+I(658) OPENTHREAD:[I] AnnounceSender: Stopped
+I(658) OPENTHREAD:[I] AnnounceSender: ChannelMask:{ 11-26 }, period:21500
+I(668) OPENTHREAD:[I] AnnounceSender: StartingChannel:25
+I(678) OPENTHREAD:[I] AnnounceSender: StartingChannel:25
+I (678) OT_STATE: netif up
+I(688) OPENTHREAD:[I] RouterTable---: Route table
+I(688) OPENTHREAD:[I] Mle-----------: Send Link Request (ff02:0:0:0:0:0:0:2)
+I(698) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:82, chksum:1a54, ecn:no, to:0xffff, sec:no, prio:net
+I(698) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(708) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:2]:19788
+I (568) nodo3_pasillo: CO=1.8% baliza=OFF (rem=0 loc=0) falla=0
+I (568) main_task: Returned from app_main()
+> I(1498) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:124, chksum:1d51, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-59.0
+I(1498) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(1508) OPENTHREAD:[I] MeshForwarder-:     dst:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(1518) OPENTHREAD:[I] Mle-----------: Receive Link Accept (fe80:0:0:0:9451:4f19:5739:44e7,0x5c00)
+I(1528) OPENTHREAD:[N] Mle-----------: Role detached -> router
+I(1528) OPENTHREAD:[N] Mle-----------: Partition ID 0x6d5bd228
+I(1538) OPENTHREAD:[I] Mle-----------: Send Data Request (fe80:0:0:0:9451:4f19:5739:44e7)
+I(1548) OPENTHREAD:[I] RouterTable---: Route table changed [ router+ self+ nbr+ ]
+I(1548) OPENTHREAD:[I] RouterTable---: Route table
+I(1558) OPENTHREAD:[I] RouterTable---:     10 0x2800 - me
+I(1558) OPENTHREAD:[I] RouterTable---:     23 0x5c00 - nbr{lq[i/o]:3/3 cost:1} - leader
+I(1568) OPENTHREAD:[I] Notifier------: StateChanged (0x00001084) [Role PartitionId Ip6Mult+]
+I(1588) OPENTHREAD:[I] Settings------: Saved NetworkInfo {rloc:0x2800, extaddr:026390c7d2214495, role:router, mode:0x0f, version:5, keyseq:0x0, ...
+I(1588) OPENTHREAD:[I] Settings------: ... pid:0x6d5bd228, mlecntr:0x20d6, maccntr:0x225e, mliid:226ec7c694ea05d1}
+I(1598) OPENTHREAD:[I] AnnounceSender: Started
+I(1618) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:77, chksum:2984, ecn:no, to:96514f19573944e7, sec:no, prio:net
+I(1618) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(1618) OPENTHREAD:[I] MeshForwarder-:     dst:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(1658) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:96, chksum:ce76, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-60.0
+I(1668) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(1668) OPENTHREAD:[I] MeshForwarder-:     dst:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(1678) OPENTHREAD:[I] Mle-----------: Receive Data Response (fe80:0:0:0:9451:4f19:5739:44e7)
+I(1688) OPENTHREAD:[I] Notifier------: StateChanged (0x00000200) [NetData]
+I(1688) OPENTHREAD:[I] Mle-----------: Schedule tx of Data Response (ff02:0:0:0:0:0:0:1)
+I(1698) OPENTHREAD:[I] Mle-----------:     Will send in 201 msec
+I(1908) OPENTHREAD:[I] Mle-----------: Send Data Response (ff02:0:0:0:0:0:0:1)
+I(1918) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:96, chksum:759d, ecn:no, to:0xffff, sec:no, prio:net
+I(1918) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(1928) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(2048) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(2068) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:36b3, ecn:no, to:0xffff, sec:no, prio:net
+I(2068) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(2078) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(3578) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(3578) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:c6fb, ecn:no, to:0xffff, sec:no, prio:net
+I(3588) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(3588) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(8368) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(8388) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:229f, ecn:no, to:0xffff, sec:no, prio:net
+I(8388) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(8398) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(13238) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:91, chksum:18ad, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-60.0
+I(13238) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(13248) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(13258) OPENTHREAD:[I] Mle-----------: Receive Advertisement (fe80:0:0:0:9451:4f19:5739:44e7,0x5c00)
+I(14738) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(14758) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:20ea, ecn:no, to:0xffff, sec:no, prio:net
+I(14758) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(14768) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(24238) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:91, chksum:897f, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-60.0
+I(24238) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(24248) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(24258) OPENTHREAD:[I] Mle-----------: Receive Advertisement (fe80:0:0:0:9451:4f19:5739:44e7,0x5c00)
+I(24678) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(24678) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:475a, ecn:no, to:0xffff, sec:no, prio:net
+I(24688) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(24688) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I (30718) nodo3_pasillo: CO=1.8% baliza=OFF (rem=0 loc=0) falla=0
+I(35978) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(35978) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:0769, ecn:no, to:0xffff, sec:no, prio:net
+I(35988) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(35988) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+W (37718) nodo3_pasillo: MQ-7 implausible (49 mV) -> posible sonda desconectada
+W (37718) nodo3_pasillo: BALIZA ACTIVADA (remota=0 local=1)
+I (37718) nodo3_pasillo: CO=1.7% baliza=ON (rem=0 loc=1) falla=1
+I(37748) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:91, chksum:c9b2, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-59.0
+I(37758) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(37758) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(37768) OPENTHREAD:[I] Mle-----------: Receive Advertisement (fe80:0:0:0:9451:4f19:5739:44e7,0x5c00)
+I (38718) nodo3_pasillo: Baliza apagada (sin condicion de alarma)
+I(44218) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:91, chksum:fa3d, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-59.0
+I(44228) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(44228) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(44238) OPENTHREAD:[I] Mle-----------: Receive Advertisement (fe80:0:0:0:9451:4f19:5739:44e7,0x5c00)
+I(50888) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(50898) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:c4db, ecn:no, to:0xffff, sec:no, prio:net
+I(50898) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(50908) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(59758) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:91, chksum:d39b, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-59.0
+I(59758) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(59768) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(59778) OPENTHREAD:[I] Mle-----------: Receive Advertisement (fe80:0:0:0:9451:4f19:5739:44e7,0x5c00)
+I (60718) nodo3_pasillo: CO=1.7% baliza=OFF (rem=0 loc=0) falla=0
+I(63148) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(63148) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:672f, ecn:no, to:0xffff, sec:no, prio:net
+I(63158) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(63158) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(72738) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+I(72738) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:d87d, ecn:no, to:0xffff, sec:no, prio:net
+I(72748) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(72748) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(72968) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:91, chksum:5954, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-60.0
+I(72968) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(72978) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I(72988) OPENTHREAD:[I] Mle-----------: Receive Advertisement (fe80:0:0:0:9451:4f19:5739:44e7,0x5c00)
+I(83698) OPENTHREAD:[I] Mle-----------: Send Advertisement (ff02:0:0:0:0:0:0:1)
+W (83718) nodo3_pasillo: MQ-7 implausible (31 mV) -> posible sonda desconectada
+W (83718) nodo3_pasillo: BALIZA ACTIVADA (remota=0 local=1)
+I(83718) OPENTHREAD:[I] MeshForwarder-: Sent IPv6 UDP msg, len:91, chksum:565d, ecn:no, to:0xffff, sec:no, prio:net
+I(83728) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:63:90c7:d221:4495]:19788
+I(83738) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
+I (83718) nodo3_pasillo: CO=1.7% baliza=ON (rem=0 loc=1) falla=1
+I (84748) nodo3_pasillo: Baliza apagada (sin condicion de alarma)
+I(85078) OPENTHREAD:[I] MeshForwarder-: Received IPv6 UDP msg, len:91, chksum:7639, ecn:no, from:96514f19573944e7, sec:no, prio:net, rss:-59.0
+I(85078) OPENTHREAD:[I] MeshForwarder-:     src:[fe80:0:0:0:9451:4f19:5739:44e7]:19788
+I(85088) OPENTHREAD:[I] MeshForwarder-:     dst:[ff02:0:0:0:0:0:0:1]:19788
