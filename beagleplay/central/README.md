@@ -32,7 +32,12 @@ Revisión del panel: **`diagnostico-nodos-r2-thread`**. Ver el
   Un apagado explícito mayor o igual al encendido se rechaza.
 - Una lectura inválida no cancela una demanda activa. Una orden remota heredada y
   de origen desconocido no se cancela hasta obtener telemetría sana de los tres nodos.
-- Nodo 1 conserva el corte; **la central no reabre automáticamente**.
+- Nodo 1 conserva el corte; **la central no reabre automáticamente**. La reapertura es un
+  **rearme manual del operador**: el botón «Rearmar / Abrir válvula del Nodo 1» del panel web
+  (`POST /api/valvula/rearmar`) hace que la central envíe `/act/cutoff 0` una sola vez. El nodo
+  rechaza el rearme (4.03) si aún hay peligro vigente.
+- La válvula cerrada **por una causa** (gas en corte o falla de sonda del Nodo 1) avisa al
+  pasillo (Nodo 3) para evacuación; el estado cerrado inicial, sin causa, no dispara esa alarma.
 - Fecha y hora completas en `America/Bogota` (configurable con `SCI_TIMEZONE`);
   el timeout utiliza reloj monotónico. La revisión y zona también salen en `/api/estado`.
 - El panel muestra errores del bucle CoAP y órdenes sin confirmar. Un ACK acredita

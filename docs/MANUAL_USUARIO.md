@@ -53,13 +53,31 @@ Si la central ya está en una WiFi y el PC está en la misma red, se entra direc
 > configurada. Las redes institucionales pueden tener *aislamiento de clientes* que impida
 > ver el panel por WiFi entre dos equipos; en ese caso usar la vía USB-C.
 
-## 4. Operación normal (pendiente de integración)
+## 4. Operación normal
 
 - El panel muestra la condición de cada nodo y marca errores de sonda, telemetría atrasada o pérdida de comunicación.
-- N1: verde = contacto del relé que **simula** válvula abierta; rojo = contacto que simula cerrada **mientras haya 5V**. Si se pierde alimentación ambos estarán apagados.
-- N2: controla un extractor de maqueta ante una condición lógica de CO/temperatura. No representa ventilación segura en instalación real.
-- N3: LED convencional y buzzer señalan alarma por orden o condición local; prueba local completada parcialmente.
+- N1: verde = contacto del relé que **simula** válvula abierta; rojo = contacto que simula cerrada **mientras haya 5V**. Si se pierde alimentación ambos estarán apagados. La válvula **arranca cerrada** (estado seguro) y **no se reabre sola** (ver §4.1).
+- N2: controla un extractor de maqueta ante una condición lógica de CO/temperatura. El extractor responde a la **lógica local del nodo O a una orden remota** de la central (`salida = local OR remota`). No representa ventilación segura en instalación real.
+- N3: LED convencional y buzzer señalan alarma por orden o condición local; prueba local completada parcialmente. La central también dispara la alarma cuando la válvula del Nodo 1 cierra **por una causa** (gas o falla de sonda).
 - Si ocurre falla o comportamiento inesperado, detener demostración y solicitar inspección; no modificar soldaduras mientras haya energía.
+
+### 4.1 Rearmar / abrir la válvula del Nodo 1 (RF-12)
+
+La válvula del Nodo 1 arranca **cerrada** y, una vez que cierra (por gas o por falla de sonda),
+**no se reabre automáticamente**: abrir el gas es un **acto deliberado del operador**. Desde el
+panel web:
+
+1. En el panel (`http://<IP>:8080/`), localizar la sección **«Control del operador»**.
+2. Verificar en la fila del Nodo 1 que la condición de riesgo ya cesó (sin falla de sonda y gas
+   por debajo del corte). El panel avisa si hay peligro vigente.
+3. Pulsar **«Rearmar / Abrir válvula del Nodo 1»**.
+4. La central envía la orden de apertura (`/act/cutoff 0`) al nodo. **El nodo puede rechazarla**
+   (respuesta 4.03) si aún detecta peligro; en ese caso la válvula sigue cerrada por seguridad.
+5. El resultado se refleja en la telemetría del Nodo 1 (válvula ABIERTA) y en el historial de
+   «Últimas órdenes».
+
+> La reapertura nunca es automática ni la ordena la central por su cuenta: solo ocurre tras
+> pulsar este botón. Es un requisito de seguridad del equipo.
 
 ## 5. Factory reset por botón USR (RF-02)
 

@@ -59,8 +59,14 @@ payloads **CBOR**. Canal de desarrollo: **25 (2475 MHz)**.
 - **Umbrales (firmware):** alerta de gas 28 %, corte 35 %; filtro antifallas de 3 lecturas;
   plausibilidad ADC 50–3250 mV.
 - **Lógica:** ante fuga o pérdida de energía, el relé desenergiza y la válvula NC cierra el
-  gas. Este nodo **nunca** enciende extractores (evita chispa en atmósfera explosiva). Sin
-  central, la válvula permanece **CERRADA** por diseño (estado seguro).
+  gas. Este nodo **nunca** enciende extractores (evita chispa en atmósfera explosiva).
+- **Arranque y rearme (sin reapertura automática):** la válvula **arranca CERRADA** (estado
+  seguro) y, una vez cerrada por gas o por falla de sonda, **no se reabre sola**. La apertura
+  es un **acto deliberado del operador**: un botón del panel web ("Rearmar / Abrir válvula del
+  Nodo 1") hace que la central envíe `PUT /act/cutoff 0`. El nodo rechaza el rearme (4.03) si
+  aún hay condición de peligro (sonda en falla o gas sobre el umbral de corte). Cuando la
+  válvula cierra **por una causa** (gas o falla de sonda), la central además avisa al pasillo
+  (Nodo 3) para evacuación; el estado cerrado inicial, sin causa, no dispara esa alarma.
 - **Observación de banco (David Henao · Juan Camilo Giraldo, 30/11/2026):** con el MQ-6 real,
   en aire limpio la lectura queda en ~5–7 %, y con un encendedor (fuga simulada, sin llama)
   el índice sube de forma limpia hasta ~99 %, cruzando los umbrales de alerta (28 %) y corte
@@ -79,6 +85,12 @@ payloads **CBOR**. Canal de desarrollo: **25 (2475 MHz)**.
   (SDA GPIO6 / SCL GPIO7, dirección `0x77`) + relé (GPIO5) para el ventilador extractor.
 - **Umbrales (firmware):** CO alerta 15 %, extractor ON 18 %, apagado 12 % (histéresis),
   alerta térmica 60 °C.
+- **Control del extractor — `salida = local OR remota`:** el relé enciende si lo pide la
+  **lógica local** del nodo (su propia histéresis de CO/temperatura) **o** una **orden remota**
+  de la central. Las dos demandas se combinan con OR (`extractor_control.h`), de modo que la
+  orden remota no se pierde ni se convierte en demanda local; esto evita el parpadeo sin
+  sacrificar la autonomía del nodo. La central ordena el extractor según los umbrales editables
+  por web. Cubierto por pruebas unitarias (Python y C) en `tests/`.
 - **Driver BMP180 propio:** escrito a mano por I²C (chip id `0x55`, lee los 11 coeficientes
   de calibración de fábrica y aplica la fórmula de compensación de temperatura). El BMP180
   **no mide humedad**: la clave CBOR `h` queda en 0, reservada para compatibilidad con la

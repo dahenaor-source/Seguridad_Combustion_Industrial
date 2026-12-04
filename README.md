@@ -48,8 +48,8 @@ resultados anteriores no se transfieren automáticamente a un binario nuevo.
 
 ## Estado comprobado y pendientes
 
-- **Nodo 1:** MQ-6 y simulación con LEDs confirmados por el equipo. Inspecciones eléctricas parciales documentadas; diferencias entre jack/USB y conmutación completa pendientes de medición.
-- **Nodo 2:** el equipo reportó lectura de sensores, alarma en N3 y arranque del ventilador el 03/12. El conflicto entre umbral web y control local se corrige en código; falta compilar, grabar y repetir el ensayo con registro independiente.
+- **Nodo 1:** MQ-6 y simulación con LEDs confirmados por el equipo. La válvula **arranca cerrada** (estado seguro) y **no reabre sola**: la apertura es un **rearme manual** desde el panel web (botón que envía `/act/cutoff 0`). Inspecciones eléctricas parciales documentadas; diferencias entre jack/USB y conmutación completa pendientes de medición. Validación del botón en placa pendiente.
+- **Nodo 2:** el equipo reportó lectura de sensores, alarma en N3 y arranque del ventilador el 03/12. El extractor usa **`salida = local OR remota`** (central y lógica local combinadas, sin parpadeo), con pruebas unitarias en `tests/`. Falta compilar, grabar y repetir el ensayo con registro independiente.
 - **Nodo 3:** alarma local ante desconexión y recuperación observadas el 30/11; alarma desde la central reportada el 03/12. Persiste una falla intermitente por diagnosticar eléctricamente. No hay calibración a ppm demostrada.
 - **BeaglePlay:** malla Thread, demonio, panel y servicios de configuración/reset montados; acceso al panel USB y comunicación con nodos reportados (02–03/12). La captura de integración muestra rol `router`, distinto de `leader` observado antes; ambos son roles operativos. **Pendientes:** validar esta corrección en hardware, instrumentación de recursos y verificación cruzada. Código en [`beagleplay/central/`](beagleplay/central/).
 - **Carcasa final, validación cruzada y video completo:** pendientes de evidencias verificadas.
