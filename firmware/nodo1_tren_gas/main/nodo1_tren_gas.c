@@ -198,12 +198,16 @@ static int                       s_cuenta_implausible = 0;
  * REALMENTE desconectado da ~0 mV, por lo que 30 mV distingue bien ambos casos
  * sin marcar falsa falla por la baja tension de reposo del sensor. */
 #define MV_MIN_VALIDO            30
-/* CALIBRACION por offset del MQ-6 de este montaje. En aire limpio el sensor
- * entrega ~750 mV tras el divisor, lo que daba ~25 % de "gas" falso en reposo.
- * Se resta esa linea base y se reescala el tramo util (MV_BASE_AIRE..3000 mV)
- * a 0..100 %, de modo que aire limpio = 0 % y saturacion = 100 %. Ajustar
- * MV_BASE_AIRE al valor de reposo real medido si se cambia de sensor. */
+/* CALIBRACION del MQ-6 de este montaje (offset + ganancia).
+ *  - MV_BASE_AIRE: tension en aire limpio tras el divisor (~750 mV). Se resta
+ *    para que el reposo marque 0 % (antes daba ~25 % con la escala cruda).
+ *  - MV_FONDO_ESCALA: tension que corresponde al 100 %. Se baja de 3000 a
+ *    1800 mV para DUPLICAR la sensibilidad: con el gas de la demo el indice
+ *    sube mucho mas rapido y cruza antes los umbrales de alerta/corte.
+ * Indice = (mv - MV_BASE_AIRE) / (MV_FONDO_ESCALA - MV_BASE_AIRE) * 100.
+ * Ajustar ambos al montaje real si se cambia de sensor o divisor. */
 #define MV_BASE_AIRE             750
+#define MV_FONDO_ESCALA          1800
 
 static otCoapResource            s_recurso_cutoff;      /* /act/cutoff           */
 static otCoapResource            s_recurso_env;         /* /env/air (GET+Observe)*/
@@ -335,10 +339,11 @@ static float leer_gas(void)
     s_sensor_falla = false;
     s_adc_causa = 0;
 
-    /* Resta la linea base en aire limpio (MV_BASE_AIRE) y reescala el tramo
-     * util MV_BASE_AIRE..3000 mV a 0..100 %. Asi el reposo da 0 % en vez del
-     * ~25 % que daba la normalizacion cruda sobre 0..3000 mV. */
-    float pct = ((mv - MV_BASE_AIRE) / (3000.0f - MV_BASE_AIRE)) * 100.0f;
+    /* Resta la linea base (MV_BASE_AIRE) y reescala el tramo util
+     * MV_BASE_AIRE..MV_FONDO_ESCALA a 0..100 %. El reposo da 0 % y, al bajar el
+     * fondo de escala a 1800 mV, el indice sube mas rapido con poco gas. */
+    float pct = ((mv - MV_BASE_AIRE) /
+                 (float)(MV_FONDO_ESCALA - MV_BASE_AIRE)) * 100.0f;
     if (pct < 0.0f)   pct = 0.0f;
     if (pct > 100.0f) pct = 100.0f;
 
