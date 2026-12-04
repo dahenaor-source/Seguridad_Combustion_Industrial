@@ -311,6 +311,57 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(leds["FALLO"])
         self.assertTrue(any("identidad ambigua" in s for s in self.control._informe["motivos_fallo"]))
 
+    # --- Rearme manual de la valvula del Nodo 1 (RF-12) --------------------
+    async def test_rearme_manual_envia_cutoff_cero_sin_gas(self):
+        # Nodo 1 cerrado (v=1) sin gas: el rearme del panel debe enviar PUT 0.
+        self.poner(1, g=0, v=1)
+        self.poner(2)
+        self.poner(3)
+        r = self.control.solicitar_rearme_valvula()
+        self.assertTrue(r["ok"])
+        await self.control.aplicar_logica()
+        self.assertEqual(self.ordenes("act/cutoff"), [0])
+        # Un segundo ciclo no reenvia: la solicitud se consume una sola vez.
+        await self.control.aplicar_logica()
+        self.assertEqual(self.ordenes("act/cutoff"), [0])
+
+    async def test_rearme_no_envia_cutoff_cero_con_gas_en_corte(self):
+        # Con gas sobre el corte, el rearme solicitado NO debe reabrir: la
+        # central ordena cerrar (1) y descarta la solicitud pendiente.
+        self.poner(1, g=40, v=1)
+        self.poner(2)
+        self.poner(3)
+        self.control.solicitar_rearme_valvula()
+        await self.control.aplicar_logica()
+        self.assertEqual(self.ordenes("act/cutoff"), [1])
+        self.assertNotIn(0, self.ordenes("act/cutoff"))
+
+    async def test_rearme_sin_nodo1_se_rechaza(self):
+        self.poner(2)
+        self.poner(3)
+        r = self.control.solicitar_rearme_valvula()
+        self.assertFalse(r["ok"])
+
+    async def test_valvula_cerrada_por_falla_sonda_avisa_al_pasillo(self):
+        # Opcion 1: valvula cerrada CON causa (falla de sonda del N1) -> alarma
+        # al pasillo, aunque el gas este bajo.
+        self.poner(1, g=0, v=1, f=1)
+        self.poner(2)
+        self.poner(3)
+        leds = await self.control.aplicar_logica()
+        self.assertTrue(leds["ALARMA"])
+        self.assertEqual(self.ordenes("act/alarm"), [1])
+
+    async def test_valvula_cerrada_en_arranque_sin_causa_no_avisa(self):
+        # Opcion 1: valvula cerrada SIN causa (estado seguro inicial, sin gas ni
+        # falla) NO debe disparar la evacuacion del pasillo.
+        self.poner(1, g=0, v=1, f=0)
+        self.poner(2)
+        self.poner(3)
+        leds = await self.control.aplicar_logica()
+        self.assertFalse(leds["ALARMA"])
+        self.assertNotIn(1, self.ordenes("act/alarm"))
+
 
 class TelemetriaTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):

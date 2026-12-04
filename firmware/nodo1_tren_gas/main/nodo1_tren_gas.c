@@ -19,6 +19,13 @@
  *    resorte mecanico de la valvula NC corta el gas en < 1 s. Este nodo NUNCA
  *    enciende extractores (se evita chispa en atmosfera potencialmente explosiva).
  *
+ *  ARRANQUE Y REARME (sin reapertura automatica):
+ *    La valvula ARRANCA CERRADA (estado seguro) y, una vez cerrada por gas o por
+ *    falla de sonda, NO se reabre sola. La apertura/rearme es un acto deliberado:
+ *    un PUT /act/cutoff con 0 enviado por la central cuando el operador pulsa el
+ *    boton de rearme del panel web. El nodo rechaza el rearme (4.03) si aun hay
+ *    condicion de peligro vigente (sonda en falla o gas >= umbral de corte).
+ *
  *  MAPA DE PINES (segun especificacion del proyecto):
  *    - MQ-6  AO  -> GPIO2  (ADC1_CH2)   [salida 5V pasada por divisor 10k+15k -> <=3.0 V]
  *    - Rele  IN  -> GPIO4  (disparo en LOW / Low Level Trigger)
@@ -175,7 +182,11 @@ static bool                      s_ventana_llena = false;
 
 static volatile float            s_gas_pct = 0.0f;      /* ultimo indice de gas  */
 static volatile bool             s_sensor_falla = false;/* plausibilidad (5.03)  */
-static volatile estado_valvula_t s_estado = VALVULA_ABIERTA;
+/* ARRANQUE SEGURO: la valvula inicia CERRADA (estado seguro). No se abre sola;
+ * se abre/rearma con una orden explicita de la central (PUT /act/cutoff con 0),
+ * disparada por el boton de rearme del panel web tras verificar que la zona es
+ * segura. rele_init() reafirma este estado cerrado al arrancar. */
+static volatile estado_valvula_t s_estado = VALVULA_CERRADA;
 
 /* Contador de lecturas implausibles consecutivas. Solo se declara falla
  * cuando se acumulan >= FALLA_LECTURAS_MIN seguidas, para que un pico de ruido
