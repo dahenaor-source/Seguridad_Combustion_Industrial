@@ -1,6 +1,11 @@
 # Análisis de requerimientos — Seguridad de Combustión Industrial
 
-**Corte:** 30/11/2026. Estos son los requerimientos de la **versión final académica**. Las métricas son **criterios de aceptación propuestos**, no resultados logrados. RF-XX = funcional, RNF-XX = no funcional.
+**Corte:** 04/12/2026. Estos son los requerimientos de la **versión final académica**. Las métricas son **criterios de aceptación propuestos**, no resultados logrados. RF-XX = funcional, RNF-XX = no funcional.
+
+> **Estado de prueba (columna derecha):** ✅ **OBS-P** = observado en placa, pendiente de la
+> firma de un verificador distinto para pasar a APROB (RNF-07). ⏳ = lo que falta. El resumen
+> por prueba está en [MATRIZ_DE_VERIFICACION.md §0](MATRIZ_DE_VERIFICACION.md) y el cómo
+> ejecutarlas en [PROTOCOLO_DE_PRUEBAS.md](PROTOCOLO_DE_PRUEBAS.md).
 
 ## 1. Requerimientos funcionales
 
@@ -8,16 +13,16 @@
 |---|---|---|---|
 | RF-01 | Bring-up de BeaglePlay | En ausencia de configuración, crear portal local de instalación sin consola; definir zonas, red y parámetros; registrar tiempo | Pendiente implementación/evidencia BeaglePlay |
 | RF-02 | Factory reset | Mantener botón USR ≥5 s, borrar configuración apropiada y regresar a bring-up, con señal visual y prueba posterior | Pendiente BeaglePlay |
-| RF-03 | SBC–microcontroladores/Thread | OTBR con RCP, comunicación IPv6 con ≥1 ESP32-C6, y prueba de intercambio real con tres nodos | Anuncios aislados N3 observados; integración pendiente |
-| RF-04 | Sensado y telemetría | N1 índice sensor MQ, N2 MQ-7+BMP180 temperatura, N3 MQ-7, lectura ADC/I²C, `GET /env/air` y registros trazables | Firmware presente; lectura local N3 observada; demás por verificar |
-| RF-05 | Acción diferenciada | N1 relé + LEDs **simulan** válvula, N2 extractor, N3 aviso; simulación eléctrica ante fuga y CO sin atmósfera peligrosa | Simulación N1 cableada y bajo revisión; N3 alarma local observada; integración pendiente |
+| RF-03 | SBC–microcontroladores/Thread | OTBR con RCP, comunicación IPv6 con ≥1 ESP32-C6, y prueba de intercambio real con tres nodos | ✅ **OBS-P:** los 3 nodos en la malla y la central sondeándolos por CoAP (observado 04/12). ⏳ Falta captura `tcpdump`/Wireshark del intercambio (PV-12) |
+| RF-04 | Sensado y telemetría | N1 índice sensor MQ, N2 MQ-7+BMP180 temperatura, N3 MQ-7, lectura ADC/I²C, `GET /env/air` y registros trazables | ✅ **OBS-P:** los 3 nodos leen su sensor y publican telemetría CoAP (observado en log 04/12); MQ-6 del N1 calibrado. ⏳ Falta firma cruzada |
+| RF-05 | Acción diferenciada | N1 relé + LEDs **simulan** válvula, N2 extractor, N3 aviso; simulación eléctrica ante fuga y CO sin atmósfera peligrosa | ✅ **OBS-P:** N1 válvula abre/cierra (LED verde/rojo), N2 extractor gira, N3 baliza/buzzer — los tres observados en placa (04/12). ⏳ Falta firma cruzada y cronometraje |
 | RF-06 | Falla, frescura y fail-safe | Sensor inválido, edad de trama Max-Age 60 s, timeout nodo 93 s según especificación; verificar reacción central y local por separado | **Subcaso** desconexión local N3 observado; temporizaciones/red pendientes |
 | RF-07 | Autonomía | Ejecutar acción de seguridad local y probar independencia al apagar la BeaglePlay | Lógica presente en firmware; prueba integrada pendiente |
 | RF-08 | UI + señalización | 5 LEDs centrales y seguimiento web, alarmas, información de zonas y estado verificables por operador no experto | Pendiente evidencia BeaglePlay |
 | RF-09 | Instrumentación soft | CPU, RSS/VmSize, estado de UART/RCP, `/proc`/`/sys`, interfaces RX/TX, puertos UDP6 y mediciones reproducibles | Pendiente evidencia BeaglePlay |
 | RF-10 | Seguridad en mensajes | Rechazar mensajes de actuación no autenticados y registrar intento; DTLS/HMAC según arquitectura | Pendiente integración/pruebas |
-| RF-11 | Estado de alarma local del Nodo 3 | Ante ADC inválido, LED y buzzer activados; tras recuperar señal válida, desactivar si no hay condición remota/local | **Observado en banco 30/11**; falta verificador independiente |
-| RF-12 | Simulación de electroválvula en N1 | LED verde indica contacto NO (relé activado), rojo NC (relé desactivado); no reportar solenoide física | Contactos y resistencia del LED revisados; actuación aún no demostrada |
+| RF-11 | Estado de alarma local del Nodo 3 | Ante ADC inválido, LED y buzzer activados; tras recuperar señal válida, desactivar si no hay condición remota/local | ✅ **OBS-P:** observado 30/11 y 04/12; umbral de plausibilidad ajustado (30 mV + antirrebote) elimina falsa alarma en reposo. ⏳ Falta verificador independiente |
+| RF-12 | Simulación de electroválvula en N1 | LED verde indica contacto NO (relé activado), rojo NC (relé desactivado); no reportar solenoide física | ✅ **OBS-P:** válvula arranca cerrada, abre por rearme web (LED verde), cierra por gas (LED rojo), rechaza rearme con peligro — observado 04/12. ⏳ Falta verificador independiente |
 
 ## 2. Requerimientos no funcionales
 
