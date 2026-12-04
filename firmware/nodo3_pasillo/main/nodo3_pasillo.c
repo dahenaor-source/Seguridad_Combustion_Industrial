@@ -133,6 +133,15 @@ static const char *TAG = "nodo3_pasillo";
 #define MAX_AGE_SEG             60
 #define VENTANA_FILTRO          8
 
+/* --- Plausibilidad del ADC (igual que N1/N2) ---
+ * Linea base del MQ-7 en aire limpio (~37-43 mV medidos en banco). Un sensor
+ * REALMENTE desconectado da ~0 mV; 30 mV distingue bien ambos casos sin marcar
+ * falsa falla por la baja tension de reposo. Un pico aislado NO marca falla:
+ * se exigen FALLA_LECTURAS_MIN lecturas malas seguidas (antirrebote). */
+#define MV_MIN_VALIDO           30
+#define MV_MAX_VALIDO           3150
+#define FALLA_LECTURAS_MIN      3
+
 /* --- Patron de parpadeo de la baliza (ms). Ritmo rapido de emergencia. --- */
 #define BALIZA_PARPADEO_MS      150
 
@@ -162,6 +171,7 @@ static bool    s_ventana_llena = false;
 
 static volatile float s_co_pct = 0.0f;
 static volatile bool  s_sensor_falla = false;
+static int            s_cuenta_implausible = 0;   /* lecturas malas seguidas */
 static volatile estado_alarma_t s_estado = ALARMA_OFF;
 
 /* La alarma puede venir de la central (remota) o de la deteccion local.
@@ -256,7 +266,8 @@ static float leer_co(void)
     s_adc_mv = -1;
     if (adc_oneshot_read(s_adc_handle, MQ7_ADC_CHANNEL, &raw) != ESP_OK) {
         s_adc_causa = 1;
-        s_sensor_falla = true;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
+        if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) s_sensor_falla = true;
         return s_co_pct;
     }
     s_adc_raw = raw;
@@ -264,18 +275,28 @@ static float leer_co(void)
     if (!s_adc_cali_ok ||
         adc_cali_raw_to_voltage(s_adc_cali, raw, &mv) != ESP_OK) {
         s_adc_causa = 2;
-        s_sensor_falla = true;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
+        if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) s_sensor_falla = true;
         return s_co_pct;
     }
     s_adc_mv = mv;
 
-    if (mv < 50 || mv > 3150) {
-        s_adc_causa = mv < 50 ? 3 : 4;
-        s_sensor_falla = true;
-        ESP_LOGW(TAG, "MQ-7 implausible (%d mV, raw=%d, q=%d); revisar alimentacion/señal",
-                 mv, raw, s_adc_causa);
+    /* Un pico aislado NO marca falla: se exigen FALLA_LECTURAS_MIN seguidas. */
+    if (mv < MV_MIN_VALIDO || mv > MV_MAX_VALIDO) {
+        s_adc_causa = mv < MV_MIN_VALIDO ? 3 : 4;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
+        if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) {
+            if (!s_sensor_falla) {
+                ESP_LOGW(TAG, "MQ-7 implausible (%d mV, raw=%d, q=%d) x%d; revisar alimentacion/señal",
+                         mv, raw, s_adc_causa, s_cuenta_implausible);
+            }
+            s_sensor_falla = true;
+        }
         return s_co_pct;
     }
+
+    /* Lectura valida: reiniciar el contador y limpiar la falla. */
+    s_cuenta_implausible = 0;
     s_sensor_falla = false;
     s_adc_causa = 0;
 

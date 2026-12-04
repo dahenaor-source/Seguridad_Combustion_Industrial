@@ -194,7 +194,10 @@ static volatile estado_valvula_t s_estado = VALVULA_CERRADA;
 static int                       s_cuenta_implausible = 0;
 #define FALLA_LECTURAS_MIN       3
 #define MV_MAX_VALIDO            3250   /* tope de plausibilidad (tolera picos)  */
-#define MV_MIN_VALIDO            50
+/* Linea base del MQ-6 en aire limpio medida en banco (~37-50 mV). Un sensor
+ * REALMENTE desconectado da ~0 mV, por lo que 30 mV distingue bien ambos casos
+ * sin marcar falsa falla por la baja tension de reposo del sensor. */
+#define MV_MIN_VALIDO            30
 
 static otCoapResource            s_recurso_cutoff;      /* /act/cutoff           */
 static otCoapResource            s_recurso_env;         /* /env/air (GET+Observe)*/

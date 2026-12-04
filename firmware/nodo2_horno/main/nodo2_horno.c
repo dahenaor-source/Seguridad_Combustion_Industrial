@@ -159,7 +159,9 @@ static const char *TAG = "nodo2_horno";
 
 /* --- Plausibilidad del ADC (calibrado al MQ-7 real) ---
  * Un pico de ruido aislado NO marca falla: se exigen FALLA_LECTURAS_MIN seguidas. */
-#define MV_MIN_VALIDO           12         /* reposo del MQ-7 ~35 mV -> valido    */
+/* Linea base del MQ-7 en aire limpio (~35-50 mV). Sensor desconectado ~0 mV;
+ * 30 mV distingue ambos casos. Valor comun a los tres nodos por consistencia. */
+#define MV_MIN_VALIDO           30
 #define MV_MAX_VALIDO           3250
 #define FALLA_LECTURAS_MIN      3
 
