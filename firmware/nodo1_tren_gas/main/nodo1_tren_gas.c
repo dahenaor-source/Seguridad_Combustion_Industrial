@@ -198,6 +198,12 @@ static int                       s_cuenta_implausible = 0;
  * REALMENTE desconectado da ~0 mV, por lo que 30 mV distingue bien ambos casos
  * sin marcar falsa falla por la baja tension de reposo del sensor. */
 #define MV_MIN_VALIDO            30
+/* CALIBRACION por offset del MQ-6 de este montaje. En aire limpio el sensor
+ * entrega ~750 mV tras el divisor, lo que daba ~25 % de "gas" falso en reposo.
+ * Se resta esa linea base y se reescala el tramo util (MV_BASE_AIRE..3000 mV)
+ * a 0..100 %, de modo que aire limpio = 0 % y saturacion = 100 %. Ajustar
+ * MV_BASE_AIRE al valor de reposo real medido si se cambia de sensor. */
+#define MV_BASE_AIRE             750
 
 static otCoapResource            s_recurso_cutoff;      /* /act/cutoff           */
 static otCoapResource            s_recurso_env;         /* /env/air (GET+Observe)*/
@@ -329,8 +335,10 @@ static float leer_gas(void)
     s_sensor_falla = false;
     s_adc_causa = 0;
 
-    /* Normaliza 0..3000 mV -> 0..100 (indice de concentracion). */
-    float pct = (mv / 3000.0f) * 100.0f;
+    /* Resta la linea base en aire limpio (MV_BASE_AIRE) y reescala el tramo
+     * util MV_BASE_AIRE..3000 mV a 0..100 %. Asi el reposo da 0 % en vez del
+     * ~25 % que daba la normalizacion cruda sobre 0..3000 mV. */
+    float pct = ((mv - MV_BASE_AIRE) / (3000.0f - MV_BASE_AIRE)) * 100.0f;
     if (pct < 0.0f)   pct = 0.0f;
     if (pct > 100.0f) pct = 100.0f;
 

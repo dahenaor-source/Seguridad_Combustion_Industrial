@@ -607,8 +607,8 @@ static void tarea_openthread(void *arg)
 void app_main(void)
 {
     ESP_LOGI(TAG, "=== NODO 3 - Pasillo de Operarios y Baliza ===");
-    ESP_LOGI(TAG, "Firmware SCI_DIAG_ADC_R2_THREAD; CO local ON=%.1f OFF=%.1f; ADC valido 50..3150 mV; telemetria m/r/q/l/R",
-             UMBRAL_CO_ALARMA, UMBRAL_CO_APAGADO);
+    ESP_LOGI(TAG, "Firmware SCI_DIAG_ADC_R2_THREAD; CO local ON=%.1f OFF=%.1f; ADC valido %d..%d mV; telemetria m/r/q/l/R",
+             UMBRAL_CO_ALARMA, UMBRAL_CO_APAGADO, MV_MIN_VALIDO, MV_MAX_VALIDO);
 
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
