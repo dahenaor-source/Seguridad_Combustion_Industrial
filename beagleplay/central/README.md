@@ -17,7 +17,7 @@ OpenThread (servicio `ot-daemon.service`) para hablar con la malla Thread, y:
 
 ## Corrección de integración y diagnóstico — 03/12/2026
 
-Revisión del panel: **`diagnostico-nodos-r1`**. Ver el
+Revisión del panel: **`diagnostico-nodos-r2-thread`**. Ver el
 [diagnóstico completo y plan de banco](../../docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
 
 - La comunicación, la falla de sonda y la salida lógica se muestran por separado.
@@ -73,15 +73,20 @@ El `config.json` lo **borra el factory reset**, devolviendo la central al bring-
 
 ### Malla Thread automática (dataset fijo, sin CLI)
 
-La central usa un **dataset Thread fijo** del sistema (canal 25, PAN ID `0x1234`, red
-`SCI-Combustion`, ExtPanID y network key conocidos), definido en `thread_mesh.DATASET_FIJO_HEX`
-— el **mismo** que llevan los 3 nodos en su firmware. Al arrancar, el demonio llama a
-`thread_mesh.asegurar_malla()`, que **recrea y levanta la malla automáticamente** si no hay
-dataset activo o el estado es `disabled`/`detached`.
+La central lee el dataset privado de `secrets.json`, excluido de Git. Los tres
+nodos usan el mismo dataset mediante `firmware/*/main/secret_dataset.h`, también
+excluido. Se valida su estructura antes de configurar la radio; si falta o es
+inválido, no se detiene ni se reconfigura una malla existente y el panel conserva
+el aviso `error_configuracion_malla`. La revisión r2 recupera este mecanismo de
+la rama que realmente usaba la BeaglePlay.
 
-Esto cubre el caso del **factory reset**: aunque borre el dataset, al reiniciarse el servicio
-`central-sci` la central vuelve **sola** a la misma malla, y los nodos se reconectan sin
-reflashear. **El usuario nunca necesita usar `ot-ctl` ni la consola** para la malla.
+El factory reset borra la configuración de usuario y el dataset activo, pero
+conserva `secrets.json`; en el arranque se puede reconstruir la misma malla. Una
+copia de `secrets.json.example` sin el dataset local no permite hacerlo.
+
+Ver [integración de la rama Thread](../../docs/INTEGRACION_RAMA_THREAD.md) para
+transferir el secreto directamente entre los equipos, generar las cabeceras y
+reconstruir sin publicar credenciales.
 
 ### Alcance del bring-up: portal web (sin SoftAP)
 
@@ -192,7 +197,7 @@ El servicio depende de `ot-daemon.service` (lo arranca si no está activo).
 La central y los 3 nodos comparten el mismo *active operational dataset*
 (canal 25, PAN ID `0x1234`, red `SCI-Combustion`, network key común). La
 BeaglePlay lo persiste en `/var/lib/openthread/` y lo restaura en cada arranque
-del `ot-daemon.service`. El firmware de los nodos lleva ese mismo dataset fijo,
+del `ot-daemon.service`. El firmware de los nodos incorpora ese mismo dataset privado local,
 de modo que al encenderlos se unen automáticamente a la malla de la central.
 
 > **Actualización del 03/12:** el equipo accedió por USB-C a

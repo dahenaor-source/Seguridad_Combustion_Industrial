@@ -7,7 +7,7 @@ CONFIG_IDF_TARGET="esp32c6"
 # OpenThread como Full Thread Device (actua como Router)
 CONFIG_OPENTHREAD_ENABLED=y
 CONFIG_OPENTHREAD_FTD=y
-CONFIG_OPENTHREAD_CLI=n
+CONFIG_OPENTHREAD_CLI=y
 CONFIG_OPENTHREAD_RADIO_NATIVE=y
 
 # Canal 25 por defecto (la central puede recomisionar via Bring-up)
@@ -27,3 +27,6 @@ CONFIG_LOG_DEFAULT_LEVEL_INFO=y
 
 # Holgura de stack para la tarea principal
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+
+# Habilitar comandos MACFILTER para las pruebas de la topologia.
+CONFIG_OPENTHREAD_MACFILTER_ENABLE=y

@@ -13,48 +13,98 @@ Python sin bindings.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
 import subprocess
+import time
+
+from thread_dataset import validar_dataset_hex
 
 log = logging.getLogger("central.mesh")
 
 # Ruta del binario ot-ctl compilado en la BeaglePlay.
 OT_CTL = "/home/camilo/openthread/build/posix/src/posix/ot-ctl"
 
-# Dataset Thread FIJO de todo el sistema (central + 3 nodos). Es el MISMO que
-# llevan hardcodeado los nodos en su firmware, por eso al aplicarlo la central y
-# los nodos quedan SIEMPRE en la misma malla, incluso tras un factory reset, sin
-# reflashear y sin que el usuario toque la CLI.
-#   canal 25, PAN ID 0x1234, red "SCI-Combustion",
-#   ExtPanID e3cf962da3ab220e, prefijo mesh-local fda6:33e6:935e:c4df,
-#   networkkey 00112233445566778899aabbccddeeff
-# Exportado con `ot-ctl dataset active -x` cuando se creo la red por primera vez.
-DATASET_FIJO_HEX = (
-    "0e08000000000001000035060004001fffe0"
-    "0208e3cf962da3ab220e"
-    "0708fda633e6935ec4df"
-    "0410c8d1bc8c93d99907903beeb3ddee5580"
-    "0c0402a0f7f8"
-    "000300001901021234"
-    "030e5343492d436f6d627573"  # (NetworkName "SCI-Combustion")
-    "74696f6e"
-    "051000112233445566778899aabbccddeeff"
-)
+# El dataset local contiene la Network Key y no se versiona. Debe coincidir
+# con firmware/*/main/secret_dataset.h. Se lee al asegurar la malla, no al
+# importar este modulo; no hay dataset ni clave de respaldo incrustados.
+_SECRETS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "secrets.json")
+
+
+class DatasetConfigurationError(RuntimeError):
+    """El archivo local no permite configurar la malla de forma segura."""
+
+
+def _cargar_dataset_hex() -> str:
+    try:
+        with open(_SECRETS_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise DatasetConfigurationError(
+            "Falta secrets.json; configure el dataset Thread local antes de restaurar la malla."
+        ) from None
+    except (OSError, UnicodeError, ValueError):
+        raise DatasetConfigurationError(
+            "No se pudo leer secrets.json como JSON valido; no se modifico la malla."
+        ) from None
+    if not isinstance(data, dict):
+        raise DatasetConfigurationError(
+            "secrets.json debe ser un objeto con dataset_hex; no se modifico la malla."
+        )
+    try:
+        return validar_dataset_hex(data.get("dataset_hex"))
+    except ValueError as exc:
+        # El validador produce mensajes fijos: nunca incluye bytes de la clave.
+        raise DatasetConfigurationError(
+            f"secrets.json invalido: {exc} No se modifico la malla."
+        ) from None
+
+
+def _campos_dataset(hexstr: str) -> dict[int, bytes]:
+    """Comparacion semantica: el argumento ya paso validar_dataset_hex()."""
+    raw = bytes.fromhex(hexstr)
+    campos = {}
+    pos = 0
+    while pos < len(raw):
+        tipo, longitud = raw[pos:pos + 2]
+        campos[tipo] = raw[pos + 2:pos + 2 + longitud]
+        pos += 2 + longitud
+    return campos
+
+
+def _dataset_activo_coincide(actual: str, esperado: str) -> bool:
+    campos_esperados = _campos_dataset(esperado)
+    for linea in actual.splitlines():
+        try:
+            candidato = validar_dataset_hex(linea.strip().removeprefix("> "))
+        except ValueError:
+            continue
+        if _campos_dataset(candidato) == campos_esperados:
+            return True
+    return False
 
 
 def asegurar_malla() -> str:
     """Garantiza que la central esté en la malla con el dataset FIJO del sistema.
 
     Idempotente y pensada para el arranque automático (Opción A del diseño): si
-    no hay dataset activo o el estado es disabled/detached, aplica DATASET_FIJO_HEX
+    no hay dataset activo o el estado es disabled/detached, aplica secrets.json
     y levanta Thread. Devuelve el estado final. NO requiere intervencion humana ni
     CLI: cubre el caso de un factory reset que dejo la malla sin configurar.
     """
+    # Validar ANTES de invocar ot-ctl. Un secreto ausente o invalido nunca debe
+    # detener Thread ni sustituirse por un dataset de ejemplo.
+    try:
+        dataset_hex = _cargar_dataset_hex()
+    except DatasetConfigurationError as exc:
+        log.error("Configuracion de malla bloqueada: %s", exc)
+        raise
     st = state()
     # ¿Hay ya un dataset activo que coincide con el fijo?
     actual = _run("dataset", "active", "-x")
-    tiene_dataset = DATASET_FIJO_HEX in actual.replace(" ", "").lower()
+    tiene_dataset = _dataset_activo_coincide(actual, dataset_hex)
 
     if st in ("leader", "router", "child") and tiene_dataset:
         return st  # ya operativa con el dataset correcto, nada que hacer
@@ -62,10 +112,9 @@ def asegurar_malla() -> str:
     log.warning("Malla sin configurar o con otro dataset (state=%s); aplicando "
                 "dataset fijo del sistema.", st)
     _run("thread", "stop")
-    _run("dataset", "set", "active", DATASET_FIJO_HEX)
+    _run("dataset", "set", "active", dataset_hex)
     _run("ifconfig", "up")
     _run("thread", "start")
-    import time
     for _ in range(20):          # esperar hasta ~20 s a que se establezca
         time.sleep(1)
         st = state()
@@ -84,7 +133,9 @@ def _run(*args: str, timeout: float = 5.0) -> str:
         )
         return out.stdout
     except Exception as exc:  # pragma: no cover
-        log.error("ot-ctl %s fallo: %s", " ".join(args), exc)
+        # TimeoutExpired y otras excepciones pueden incluir el comando completo.
+        # No registrar argumentos ni el texto de la excepcion: pueden llevar la key.
+        log.error("Fallo al ejecutar ot-ctl (%s)", type(exc).__name__)
         return ""
 
 

@@ -137,6 +137,17 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ordenes("act/alarm"), [0])
         self.assertTrue(self.control._informe["motivos_alarma"])
 
+    async def test_error_config_malla_permanece_visible_con_red_operativa(self):
+        self.tres_sanos()
+        self.control._error_configuracion_malla = "Configuracion de malla no verificada"
+        leds = await self.control.aplicar_logica()
+        self.control.publicar_estado(leds)
+        self.assertTrue(leds["SISTEMA"])
+        self.assertTrue(leds["FALLO"])
+        self.assertEqual(central.STATE["error_configuracion_malla"],
+                         "Configuracion de malla no verificada")
+        self.assertIn("Configuracion de malla no verificada", central.STATE["motivos_fallo"])
+
     async def test_off_inicial_pendiente_hasta_conocer_tres_sanos(self):
         self.poner(3, a=1, R=1, l=0)
         await self.control.aplicar_logica()

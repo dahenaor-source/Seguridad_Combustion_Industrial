@@ -38,7 +38,7 @@ import config
 
 app = FastAPI(title="Central SCI — Seguridad de Combustion Industrial")
 log = logging.getLogger("central.web")
-REVISION_PANEL = "diagnostico-nodos-r1"
+REVISION_PANEL = "diagnostico-nodos-r2-thread"
 ZONA_HORARIA = os.environ.get("SCI_TIMEZONE", "America/Bogota")
 try:
     _TZ = ZoneInfo(ZONA_HORARIA)

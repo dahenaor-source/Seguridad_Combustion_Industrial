@@ -1,5 +1,11 @@
 # Diagnóstico de los nodos y del panel central
 
+> **Actualización del 04/12:** este diagnóstico se preparó sobre `main`. Después
+> se identificó que la BeaglePlay ejecutaba `integra/thread-mesh-central` en
+> `1bf46a8`. La revisión r2 añade compatibilidad con su dataset privado y CLI;
+> seguir [INTEGRACION_RAMA_THREAD.md](INTEGRACION_RAMA_THREAD.md) antes de desplegar.
+
+
 **Sesión:** 3 de diciembre de 2026, hora de Colombia. **Base revisada:** `ee581b51d4192af5847f4e126a4098cde5c31483`.
 **Alcance:** revisión del repositorio, captura y observaciones del equipo; propuesta de corrección y aceptación en banco. Las pruebas físicas de esta revisión están pendientes.
 

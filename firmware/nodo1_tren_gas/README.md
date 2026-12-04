@@ -1,5 +1,11 @@
 # Nodo 1 — Tren de gas: sensor y simulación de corte (ESP32-C6)
 
+> **Compilación r2:** requiere `main/secret_dataset.h` generado con el dataset
+> privado de la central, CLI activada y reconstrucción con ESP-IDF. Ver
+> [integración de la malla](../../docs/INTEGRACION_RAMA_THREAD.md). Los binarios
+> compilados desde `4422537` contienen el dataset anterior y no son la entrega r2.
+
+
 **Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Actualización diagnóstica:** 03/12/2026. **Código:** [`main/nodo1_tren_gas.c`](main/nodo1_tren_gas.c).
 
 > **Alcance real:** en esta maqueta **NO se instaló electroválvula**. Se simulan dos estados con **LED verde (apertura lógica)** y **LED rojo (cierre lógico)** a través de un relé. No demostrar control mecánico de gas ni seguridad industrial certificada.
@@ -59,7 +65,7 @@ No usar 3V3 para alimentar módulo relé 5V ni compartir directamente su aliment
 
 ## 5. Lógica y umbrales en firmware
 
-**Revisión `SCI_DIAG_ADC_R1`:** `m` es la muestra en mV después del divisor,
+**Revisión `SCI_DIAG_ADC_R2_THREAD`:** `m` es la muestra en mV después del divisor,
 `r` las cuentas ADC y `q` su calidad. No se usan cuentas crudas como si fueran mV.
 Con una muestra inválida `g` puede conservar el valor anterior. El arranque sigue
 cerrado y no se incorpora apertura automática ni selección de política USB/jack.

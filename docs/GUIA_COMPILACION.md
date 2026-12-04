@@ -1,5 +1,10 @@
 # Guía reproducible — desarrollo y monitor en GNU/Linux
 
+> **Prerequisito de la revisión r2 (04/12):** preparar las cabeceras privadas de
+> Thread antes de compilar. Seguir [INTEGRACION_RAMA_THREAD.md](INTEGRACION_RAMA_THREAD.md)
+> para obtener el dataset local de la BeaglePlay sin publicarlo y activar CLI.
+
+
 **Sistema de desarrollo recomendado:** Ubuntu GNU/Linux. **Sistema embebido central:** BeaglePlay con Debian/Linux. **Microcontroladores:** ESP32-C6 con ESP-IDF y OpenThread. La documentación de este proyecto se orienta a Linux; el detalle de la sesión histórica de adquisición serial se conserva en `docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md` sin presentar ese ensayo como realizado en Linux.
 
 > **Estado de verificación:** las instrucciones son un procedimiento reproducible; no implican que la compilación, el flasheo o la integración BeaglePlay se hayan realizado en la misma sesión del registro anterior. Verificar siempre el commit y la versión ejecutados.

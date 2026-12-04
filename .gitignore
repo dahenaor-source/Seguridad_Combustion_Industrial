@@ -11,3 +11,15 @@ __pycache__/
 .vscode/
 .idea/
 *.swp
+
+# --- Secretos locales de red Thread (no versionar Network Key) ---
+firmware/*/main/secret_dataset.h
+firmware/*/main/secret_dataset.h.tmp
+firmware/*/main/.secret_dataset.*.tmp
+beagleplay/central/secrets.json
+beagleplay/central/secrets.json.tmp
+
+# Configuracion creada por la central; contiene credenciales WiFi.
+beagleplay/central/config.json
+beagleplay/central/config.json.tmp
+# Se versionan unicamente las plantillas *.example sin credenciales reales.

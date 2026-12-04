@@ -1,5 +1,11 @@
 # Nodo 2 — Horno/chimenea: CO, temperatura y extractor (ESP32-C6)
 
+> **Compilación r2:** requiere `main/secret_dataset.h` generado con el dataset
+> privado de la central, CLI activada y reconstrucción con ESP-IDF. Ver
+> [integración de la malla](../../docs/INTEGRACION_RAMA_THREAD.md). Los binarios
+> compilados desde `4422537` contienen el dataset anterior y no son la entrega r2.
+
+
 **Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Actualización diagnóstica:** 03/12/2026. **Código:** [`main/nodo2_horno.c`](main/nodo2_horno.c).
 
 > **Alcance real:** este nodo monitorea un índice experimental de CO y temperatura del recinto; acciona un extractor de maqueta. Es una demostración educativa, no un controlador industrial de ventilación segura. La evidencia real de prueba física del Nodo 2 la aportará el integrante responsable.
@@ -63,7 +69,7 @@ Si el módulo relé tiene contactos COM/NO/NC, la denominación **NC** del relé
 
 Son **valores experimentales internos**, no límites industriales de exposición a CO. La histéresis pretende evitar cambios repetitivos; calibración real y criterios de seguridad quedan pendientes. El firmware incluye driver I²C propio para BMP180 y deja `h=0` en telemetría.
 
-**Revisión `SCI_DIAG_ADC_R1`:** salida = **demanda local OR demanda remota**.
+**Revisión `SCI_DIAG_ADC_R2_THREAD`:** salida = **demanda local OR demanda remota**.
 Corrige que el muestreo local anulara una orden remota ON cuando la lectura estaba
 por debajo de 12. El caso web ON=6 / lectura=7 se verifica en una prueba C nativa;
 falta repetirlo en la placa. Los valores locales 18/12 y GPIO5 activo LOW se conservan.

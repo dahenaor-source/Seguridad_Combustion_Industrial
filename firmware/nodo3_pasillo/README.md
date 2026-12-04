@@ -1,5 +1,11 @@
 # Nodo 3 — Pasillo de operarios: MQ-7 y baliza audible/visual (ESP32-C6)
 
+> **Compilación r2:** requiere `main/secret_dataset.h` generado con el dataset
+> privado de la central, CLI activada y reconstrucción con ESP-IDF. Ver
+> [integración de la malla](../../docs/INTEGRACION_RAMA_THREAD.md). Los binarios
+> compilados desde `4422537` contienen el dataset anterior y no son la entrega r2.
+
+
 **Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Actualización diagnóstica:** 03/12/2026. **Código:** [`main/nodo3_pasillo.c`](main/nodo3_pasillo.c).
 
 > **Resultado central:** el 30/11 se observó por serial y físicamente una prueba local: sensor MQ-7 desconectado → `falla=1` + `baliza=ON` → LED convencional parpadea y buzzer suena; reconectado posteriormente por el equipo → `falla=0` + `baliza=OFF`. **No implica integración todavía con la BeaglePlay** ni sensor calibrado.
@@ -47,7 +53,7 @@ El receptor de comandos existe en firmware, pero **no hay todavía evidencia de 
 
 ## 5. Lógica y umbrales en firmware
 
-**Revisión `SCI_DIAG_ADC_R1`:** se publican `m/r/q` para identificar la muestra ADC
+**Revisión `SCI_DIAG_ADC_R2_THREAD`:** se publican `m/r/q` para identificar la muestra ADC
 actual y `l/R` para distinguir alarma local/remota. `c=2,f=1` puede ser el último
 índice válido retenido durante un fallo; no acredita una lectura actual baja.
 Se mantienen los límites originales 50..3150 mV y su reacción inmediata. No se

@@ -70,6 +70,7 @@ STATE: dict = {
     "leds": {},
     "estado_control": "iniciando",
     "error_control": "",
+    "error_configuracion_malla": "",
     "motivos_alarma": [],
     "motivos_fallo": [],
     "advertencias": [],
@@ -156,7 +157,7 @@ async def coap_put_int(ctx: Context, ipv6: str, path: str, valor: int) -> bool:
 
 
 class Central:
-    def __init__(self, ctx: Context, leds: LedPanel):
+    def __init__(self, ctx: Context, leds: LedPanel, error_configuracion_malla: str = ""):
         self.ctx = ctx
         self.leds = leds
         self.nodos: dict[str, dict] = {}
@@ -173,6 +174,7 @@ class Central:
         self._error_config = ""
         self._informe: dict = {}
         self._mesh_state = "unknown"
+        self._error_configuracion_malla = error_configuracion_malla
 
     async def refrescar_nodos(self) -> None:
         # Un router vecino no se presenta como nodo hasta responder /env/air
@@ -300,6 +302,8 @@ class Central:
         error_config = self._cargar_umbrales()
         u = self._umbrales
         fallos = [error_config] if error_config else []
+        if self._error_configuracion_malla:
+            fallos.append(self._error_configuracion_malla)
         avisos = []
         ahora = time.monotonic()
         grupos = {tipo: self._buscar_por_tipo(tipo) for tipo in (1, 2, 3)}
@@ -413,6 +417,7 @@ class Central:
             fallos.append("Malla Thread no operativa")
         self._informe = {
             "motivos_alarma": razones, "motivos_fallo": fallos,
+            "error_configuracion_malla": self._error_configuracion_malla,
             "advertencias": avisos,
             "umbrales_efectivos": dict(self._umbrales),
             "demanda": {"alarma": alarma, "extraccion": extraccion, "corte_gas": c["gas"]},
@@ -448,15 +453,19 @@ async def main() -> None:
     leds = LedPanel()
     leds.set("SISTEMA", True)   # arranque: sistema encendido
 
-    # Opcion A del diseno: asegurar la malla Thread con el dataset FIJO del
-    # sistema de forma automatica (sin CLI). Cubre el caso de un factory reset
-    # que dejo la malla sin configurar: la central vuelve sola a la misma red y
-    # los nodos (con el mismo dataset en firmware) se reconectan sin reflashear.
+    # Recuperar la misma malla a partir del archivo privado secrets.json.
+    # Sin un secreto valido no se modifica la red que pudiera seguir operativa.
+    # Su fallo se conserva visible aunque el bucle CoAP pueda seguir sondeando.
+    error_configuracion_malla = ""
     try:
         st = await asyncio.to_thread(mesh.asegurar_malla)
         log.info("Estado de la malla tras asegurarla: %s", st)
-    except Exception as exc:
-        log.exception("No se pudo asegurar la malla automaticamente: %s", exc)
+    except Exception:
+        error_configuracion_malla = (
+            "Configuracion de malla no verificada: revise secrets.json y el servicio ot-daemon"
+        )
+        STATE["error_configuracion_malla"] = error_configuracion_malla
+        log.error("%s; se mantiene el sondeo de la red disponible", error_configuracion_malla)
 
     while True:
         try:
@@ -469,7 +478,7 @@ async def main() -> None:
             log.exception("No se pudo iniciar cliente CoAP; reintento en 5 s")
             leds.set("FALLO", True)
             await asyncio.sleep(5.0)
-    central = Central(ctx, leds)
+    central = Central(ctx, leds, error_configuracion_malla)
 
     log.info("Demonio de la central arrancado. Sondeando cada %.0f s.", POLL_SEG)
 

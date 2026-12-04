@@ -15,12 +15,16 @@
 
 [**Ver fotografías del conjunto**](docs/evidencias/README.md#evidencia-general-del-sistema)
 
-**Diagnóstico de integración del 03/12 y corrección preparada:**
-[nodos, umbrales, alimentación y panel](docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
-Incluye pruebas de software; la compilación completa ESP-IDF, el flasheo y la
-repetición física del ensayo siguen pendientes. El equipo reportó comunicación
-con la central, alarma desde N2 hacia N3 y arranque del ventilador; estos avances
-son observaciones parciales y no una aprobación integral de la matriz.
+**Revisión de despliegue del 04/12:** el equipo compiló los tres nodos de
+`4422537`, pero la BeaglePlay ejecutaba `integra/thread-mesh-central` (`1bf46a8`),
+con dataset Thread privado y ajustes CLI/UART que no estaban en `main`.
+La revisión **`diagnostico-nodos-r2-thread`** conserva esos ajustes junto con el
+control y diagnóstico de `4422537`. Antes de grabar se deben generar las cabeceras
+privadas y reconstruir los tres proyectos. Ver el
+[procedimiento de integración y despliegue](docs/INTEGRACION_RAMA_THREAD.md) y el
+[diagnóstico de sensores, alimentación y panel](docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
+La compilación y el ensayo físico de esta combinación siguen pendientes; los
+resultados anteriores no se transfieren automáticamente a un binario nuevo.
 
 ## Entregables académicos
 

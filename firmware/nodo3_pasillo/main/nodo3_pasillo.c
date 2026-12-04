@@ -24,6 +24,8 @@
  */
 
 #include <math.h>
+#include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <inttypes.h>
@@ -32,16 +34,24 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_err.h"
+#include "esp_idf_version.h"
 #include "esp_event.h"
 #include "nvs_flash.h"
 
 #include "driver/gpio.h"
+#include "driver/uart.h"
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
+#include "driver/uart_vfs.h"
+#else
+#include "esp_vfs_dev.h"
+#endif
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
 
 /* ----- Stack Thread + CoAP (ESP-IDF / OpenThread) ----- */
 #include "esp_openthread.h"
+#include "esp_openthread_cli.h"
 #include "esp_openthread_types.h"
 #include "esp_openthread_netif_glue.h"
 #include "esp_vfs_eventfd.h"
@@ -52,9 +62,26 @@
 #include "openthread/instance.h"
 #include "openthread/tasklet.h"
 #include "openthread/dataset.h"
+#include "openthread/platform/radio.h"
 
 /* ----- Serializacion CBOR (componente espressif/cbor = TinyCBOR) ----- */
 #include "cbor.h"
+
+/* Dataset local compartido con la central. Nunca versionar secret_dataset.h.
+ * La plantilla .example no contiene una red ni una clave utilizables. */
+#if __has_include("secret_dataset.h")
+#include "secret_dataset.h"
+_Static_assert(sizeof(kDatasetTlvs) > 0,
+               "secret_dataset.h: el dataset Thread no puede estar vacio");
+_Static_assert(sizeof(kDatasetTlvs) <= sizeof(((otOperationalDatasetTlvs *)0)->mTlvs),
+               "secret_dataset.h: el dataset excede la capacidad TLV de OpenThread");
+#else
+#error "Falta main/secret_dataset.h: genere el dataset local de la misma malla que la central"
+#endif
+
+#ifndef CONFIG_OPENTHREAD_CLI
+#error "Active CONFIG_OPENTHREAD_CLI=y y regenere sdkconfig antes de compilar"
+#endif
 
 static const char *TAG = "nodo3_pasillo";
 
@@ -483,7 +510,7 @@ static void tarea_sensor(void *arg)
 }
 
 /* ============================================================================
- *  ARRANQUE DE OPENTHREAD (Canal 25, +20 dBm)
+ *  ARRANQUE DE OPENTHREAD (dataset local, 0 dBm en banco)
  * ========================================================================== */
 static void tarea_openthread(void *arg)
 {
@@ -507,40 +534,43 @@ static void tarea_openthread(void *arg)
 
     otInstance *ot = esp_openthread_get_instance();
 
-    /* --- Dataset Thread COMUN a toda la red (igual en la central BeaglePlay
-     *     y en los 3 nodos): canal 25, panid 0x1234, red "SCI-Combustion",
-     *     networkkey 00112233445566778899aabbccddeeff. TLVs en crudo tal cual
-     *     los exporto `ot-ctl dataset active -x` en la central. --- */
-    static const uint8_t kDatasetTlvs[] = {
-        0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
-        0x35, 0x06, 0x00, 0x04, 0x00, 0x1f, 0xff, 0xe0,
-        0x02, 0x08, 0xe3, 0xcf, 0x96, 0x2d, 0xa3, 0xab, 0x22, 0x0e,
-        0x07, 0x08, 0xfd, 0xa6, 0x33, 0xe6, 0x93, 0x5e, 0xc4, 0xdf,
-        0x04, 0x10, 0xc8, 0xd1, 0xbc, 0x8c, 0x93, 0xd9, 0x99, 0x07,
-        0x90, 0x3b, 0xee, 0xb3, 0xdd, 0xee, 0x55, 0x80,
-        0x0c, 0x04, 0x02, 0xa0, 0xf7, 0xf8,
-        0x00, 0x03, 0x00, 0x00, 0x19,
-        0x01, 0x02, 0x12, 0x34,
-        0x03, 0x0e, 0x53, 0x43, 0x49, 0x2d, 0x43, 0x6f, 0x6d, 0x62,
-        0x75, 0x73, 0x74, 0x69, 0x6f, 0x6e,
-        0x05, 0x10, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-        0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
-    };
-
+    /* Aplicar el dataset privado comun; no se imprime ni se sustituye por
+     * una red de respaldo si es invalido. La CLI queda disponible para diagnostico. */
     otOperationalDatasetTlvs ds;
     memset(&ds, 0, sizeof(ds));
     memcpy(ds.mTlvs, kDatasetTlvs, sizeof(kDatasetTlvs));
     ds.mLength = (uint8_t)sizeof(kDatasetTlvs);
-    if (otDatasetSetActiveTlvs(ot, &ds) != OT_ERROR_NONE) {
-        ESP_LOGW(TAG, "No se pudo aplicar el dataset comun; usando canal 25 suelto");
-        otLinkSetChannel(ot, 25);
+    otError dataset_error = otDatasetSetActiveTlvs(ot, &ds);
+    if (dataset_error != OT_ERROR_NONE) {
+        ESP_LOGE(TAG, "Dataset local rechazado (error=%d): sin autojoin; revisar configuracion por CLI",
+                 (int)dataset_error);
     }
 
-    otPlatRadioSetTransmitPower(ot, 20);      /* +20 dBm */
-    otIp6SetEnabled(ot, true);
-    otThreadSetEnabled(ot, true);
+    /* Nodo 3: potencia de banco conservada de integra/thread-mesh-central. */
+    otPlatRadioSetTransmitPower(ot, 0);
 
+    /* Interfaz IPv6 y CLI antes de iniciar Thread. */
+    otIp6SetEnabled(ot, true);
+    esp_openthread_cli_init();
     coap_init_recursos();
+
+    /* UART0 con lectura bloqueante: evita que la consola vacia acapare CPU. */
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0));
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
+    uart_vfs_dev_use_driver(UART_NUM_0);
+#else
+    esp_vfs_dev_uart_use_driver(UART_NUM_0);
+#endif
+    esp_openthread_cli_create_task();
+
+    /* Autojoin solamente con el dataset local aceptado. */
+    if (dataset_error == OT_ERROR_NONE) {
+        otError thread_error = otThreadSetEnabled(ot, true);
+        if (thread_error != OT_ERROR_NONE) {
+            ESP_LOGE(TAG, "No se pudo iniciar Thread (error=%d); CLI disponible",
+                     (int)thread_error);
+        }
+    }
 
     esp_openthread_launch_mainloop();
 
@@ -556,7 +586,7 @@ static void tarea_openthread(void *arg)
 void app_main(void)
 {
     ESP_LOGI(TAG, "=== NODO 3 - Pasillo de Operarios y Baliza ===");
-    ESP_LOGI(TAG, "Firmware SCI_DIAG_ADC_R1; CO local ON=%.1f OFF=%.1f; ADC valido 50..3150 mV; telemetria m/r/q/l/R",
+    ESP_LOGI(TAG, "Firmware SCI_DIAG_ADC_R2_THREAD; CO local ON=%.1f OFF=%.1f; ADC valido 50..3150 mV; telemetria m/r/q/l/R",
              UMBRAL_CO_ALARMA, UMBRAL_CO_APAGADO);
 
     ESP_ERROR_CHECK(nvs_flash_init());
