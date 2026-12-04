@@ -121,6 +121,14 @@ static adc_oneshot_unit_handle_t s_adc_handle = NULL;
 static adc_cali_handle_t         s_adc_cali   = NULL;
 static bool                      s_adc_cali_ok = false;
 
+/* Diagnostico de la muestra actual en el GPIO ADC, despues del divisor.
+ * -1 = no disponible. q: 0=valida, 1=lectura, 2=conversion/calibracion,
+ * 3=nivel bajo, 4=nivel alto, 5=sin primera muestra. Durante un fallo c
+ * conserva el ultimo indice valido: no representa una lectura nueva. */
+static volatile int              s_adc_raw = -1;
+static volatile int              s_adc_mv = -1;
+static volatile int              s_adc_causa = 5;
+
 static float   s_ventana[VENTANA_FILTRO] = {0};
 static int     s_ventana_idx = 0;
 static bool    s_ventana_llena = false;
@@ -198,7 +206,7 @@ static void adc_init(void)
     if (adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_adc_cali) == ESP_OK) {
         s_adc_cali_ok = true;
     } else {
-        ESP_LOGW(TAG, "Calibracion ADC no disponible; se usa valor crudo");
+        ESP_LOGW(TAG, "Calibracion ADC no disponible: no se confunden cuentas con mV");
     }
 }
 
@@ -217,19 +225,32 @@ static float filtro_media_movil(float muestra)
 static float leer_co(void)
 {
     int raw = 0;
+    s_adc_raw = -1;
+    s_adc_mv = -1;
     if (adc_oneshot_read(s_adc_handle, MQ7_ADC_CHANNEL, &raw) != ESP_OK) {
+        s_adc_causa = 1;
         s_sensor_falla = true;
         return s_co_pct;
     }
-    int mv = raw;
-    if (s_adc_cali_ok) adc_cali_raw_to_voltage(s_adc_cali, raw, &mv);
+    s_adc_raw = raw;
+    int mv = -1;
+    if (!s_adc_cali_ok ||
+        adc_cali_raw_to_voltage(s_adc_cali, raw, &mv) != ESP_OK) {
+        s_adc_causa = 2;
+        s_sensor_falla = true;
+        return s_co_pct;
+    }
+    s_adc_mv = mv;
 
     if (mv < 50 || mv > 3150) {
+        s_adc_causa = mv < 50 ? 3 : 4;
         s_sensor_falla = true;
-        ESP_LOGW(TAG, "MQ-7 implausible (%d mV) -> posible sonda desconectada", mv);
+        ESP_LOGW(TAG, "MQ-7 implausible (%d mV, raw=%d, q=%d); revisar alimentacion/señal",
+                 mv, raw, s_adc_causa);
         return s_co_pct;
     }
     s_sensor_falla = false;
+    s_adc_causa = 0;
 
     float pct = (mv / 3000.0f) * 100.0f;
     if (pct < 0.0f) pct = 0.0f;
@@ -259,12 +280,14 @@ static void aplicar_logica_local(void)
  *    "c": indice de CO 0..100
  *    "a": estado baliza (0 off, 1 on)
  *    "f": flag de falla de sonda (0/1)
+ *    "m", "r", "q": milivoltios, cuentas ADC y causa de muestra
+ *    "l", "R": alarma local y remota; a es su combinacion OR
  * ========================================================================== */
 static int construir_cbor_env(uint8_t *buf, size_t buf_len)
 {
     CborEncoder enc, mapa;
     cbor_encoder_init(&enc, buf, buf_len, 0);
-    cbor_encoder_create_map(&enc, &mapa, 4);
+    cbor_encoder_create_map(&enc, &mapa, 9);
 
     cbor_encode_text_stringz(&mapa, "t");
     cbor_encode_uint(&mapa, 3);
@@ -278,8 +301,21 @@ static int construir_cbor_env(uint8_t *buf, size_t buf_len)
     cbor_encode_text_stringz(&mapa, "f");
     cbor_encode_uint(&mapa, s_sensor_falla ? 1 : 0);
 
-    cbor_encoder_close_container(&enc, &mapa);
-    return (int)cbor_encoder_get_buffer_size(&enc, buf);
+    cbor_encode_text_stringz(&mapa, "m");
+    cbor_encode_int(&mapa, s_adc_mv);
+    cbor_encode_text_stringz(&mapa, "r");
+    cbor_encode_int(&mapa, s_adc_raw);
+    cbor_encode_text_stringz(&mapa, "q");
+    cbor_encode_uint(&mapa, s_adc_causa);
+    cbor_encode_text_stringz(&mapa, "l");
+    cbor_encode_uint(&mapa, s_alarma_local ? 1 : 0);
+    cbor_encode_text_stringz(&mapa, "R");
+    cbor_encode_uint(&mapa, s_alarma_remota ? 1 : 0);
+
+    if (cbor_encoder_close_container(&enc, &mapa) != CborNoError) return -1;
+    if (cbor_encoder_get_extra_bytes_needed(&enc) != 0) return -1;
+    size_t encoded_len = cbor_encoder_get_buffer_size(&enc, buf);
+    return encoded_len <= buf_len ? (int)encoded_len : -1;
 }
 
 /* ============================================================================
@@ -293,6 +329,10 @@ static void env_air_handler(void *ctx, otMessage *msg, const otMessageInfo *info
 
     uint8_t payload[52];
     int len = construir_cbor_env(payload, sizeof(payload));
+    if (len < 0) {
+        ESP_LOGE(TAG, "Telemetria CBOR no cabe en el buffer; no se envia truncada");
+        return;
+    }
 
     otMessage *resp = otCoapNewMessage(ot, NULL);
     if (resp == NULL) return;
@@ -432,9 +472,10 @@ static void tarea_sensor(void *arg)
         if (cambio || es_latido || s_sensor_falla) {
             co_prev = s_co_pct;
             if (es_latido) ultimo_latido = xTaskGetTickCount();
-            ESP_LOGI(TAG, "CO=%.1f%% baliza=%s (rem=%d loc=%d) falla=%d",
+            ESP_LOGI(TAG, "CO=%.1f%% baliza=%s (rem=%d loc=%d) falla=%d ADC=%d mV raw=%d q=%d",
                      s_co_pct, s_estado == ALARMA_ON ? "ON" : "OFF",
-                     s_alarma_remota, s_alarma_local, s_sensor_falla);
+                     s_alarma_remota, s_alarma_local, s_sensor_falla,
+                     s_adc_mv, s_adc_raw, s_adc_causa);
         }
 
         vTaskDelay(pdMS_TO_TICKS(PERIODO_MUESTREO_MS));
@@ -515,6 +556,8 @@ static void tarea_openthread(void *arg)
 void app_main(void)
 {
     ESP_LOGI(TAG, "=== NODO 3 - Pasillo de Operarios y Baliza ===");
+    ESP_LOGI(TAG, "Firmware SCI_DIAG_ADC_R1; CO local ON=%.1f OFF=%.1f; ADC valido 50..3150 mV; telemetria m/r/q/l/R",
+             UMBRAL_CO_ALARMA, UMBRAL_CO_APAGADO);
 
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());

@@ -1,6 +1,6 @@
 # Nodo 2 — Horno/chimenea: CO, temperatura y extractor (ESP32-C6)
 
-**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Estado documental:** 30/11/2026. **Código existente:** [`main/nodo2_horno.c`](main/nodo2_horno.c), **sin cambios en esta entrega**.
+**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Actualización diagnóstica:** 03/12/2026. **Código:** [`main/nodo2_horno.c`](main/nodo2_horno.c).
 
 > **Alcance real:** este nodo monitorea un índice experimental de CO y temperatura del recinto; acciona un extractor de maqueta. Es una demostración educativa, no un controlador industrial de ventilación segura. La evidencia real de prueba física del Nodo 2 la aportará el integrante responsable.
 
@@ -8,7 +8,9 @@
 
 Se ubica conceptualmente cerca del horno/chimenea: sensor MQ-7 (CO) y sensor digital **BMP180 GY-68** (temperatura y presión), con relé de extractor. En el proyecto original se citó BME680, pero un commit del **27/11/2026 (`0254ff6`) lo reemplazó por BMP180**. Por tanto, no declarar medición real de humedad ni VOC del BMP180.
 
-La lógica propuesta ante un índice elevado de CO o temperatura es accionar el extractor **cuando no hay evidencia simultánea de una fuga inflamable que requiera bloquear motores no certificados**. Esa prioridad global corresponde a la central y **necesita prueba**.
+El firmware acciona el extractor por CO, temperatura o falla local, además de una
+petición remota. **No está implementado un enclavamiento global** que bloquee esta
+salida ante gas combustible en otro nodo; esa función requiere diseño y validación.
 
 ## 2. Mapa de pines y alimentación
 
@@ -43,8 +45,8 @@ Si el módulo relé tiene contactos COM/NO/NC, la denominación **NC** del relé
 
 | Recurso | Método | Payload | Propósito |
 |---|---|---|---|
-| `/env/air` | GET | CBOR `{t,c,T,h,x,f}` | índice CO, temperatura BMP180, `h=0` reservado, estado extractor, falla |
-| `/act/extractor` | PUT confirmable | CBOR 1 encender / 0 apagar | Comando idempotente (pendiente ensayo integrado) |
+| `/env/air` | GET | CBOR `{t,c,T,h,x,f,m,r,q,l,R}` | índice, temperatura, salida lógica, falla, ADC y demandas local/remota |
+| `/act/extractor` | PUT confirmable | CBOR 1 solicitar / 0 liberar demanda remota | La protección local puede mantener `x=1` después de liberar `R` |
 
 `c` es **índice normalizado 0–100**, NO ppm. `T` representa temperatura; `h=0` no significa humedad real igual a cero. El BMP180 proporciona también presión si el firmware decide exponerla en el futuro.
 
@@ -61,10 +63,17 @@ Si el módulo relé tiene contactos COM/NO/NC, la denominación **NC** del relé
 
 Son **valores experimentales internos**, no límites industriales de exposición a CO. La histéresis pretende evitar cambios repetitivos; calibración real y criterios de seguridad quedan pendientes. El firmware incluye driver I²C propio para BMP180 y deja `h=0` en telemetría.
 
+**Revisión `SCI_DIAG_ADC_R1`:** salida = **demanda local OR demanda remota**.
+Corrige que el muestreo local anulara una orden remota ON cuando la lectura estaba
+por debajo de 12. El caso web ON=6 / lectura=7 se verifica en una prueba C nativa;
+falta repetirlo en la placa. Los valores locales 18/12 y GPIO5 activo LOW se conservan.
+`m/r/q` diagnostican ADC; `l/R` identifican el origen de la demanda. Un `x=1` solo
+representa la salida ordenada. Ver [diagnóstico](../../docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
+
 ## 6. Pruebas y resultados con evidencia disponible
 
 - En el repositorio hay firmware ESP-IDF para MQ-7, BMP180 y salida GPIO5, y commits que reportan ajuste de índices del sensor.
-- **No se aportó a esta revisión un log reciente del Nodo 2, ni video/multímetro que certifiquen extracción real, medición BMP180 o interacción con BeaglePlay.** No marcar esas pruebas APROB.
+- **Actualización reportada el 03/12:** sensores y activación de alarma en N3 funcionaron; el ventilador arrancó al superar una lectura de 29 con umbral web 6. Es observación parcial; 29 no es una constante del código revisado. Falta log asociado al firmware grabado, medición eléctrica y repetición cruzada. No marcar APROB.
 - El README antiguo mencionaba valores en aire limpio y gas; son afirmaciones anteriores del proyecto, pendientes de anexar junto con los datos originales del ensayo.
 
 Consultar [matriz PV-04B, PV-03, PV-05, PV-06](../../docs/MATRIZ_DE_VERIFICACION.md). La evidencia física que aporten compañeros podrá adjuntarse bajo `docs/evidencias/` con fecha, commit, nombre de verificador y resultados.

@@ -8,12 +8,39 @@ OpenThread (servicio `ot-daemon.service`) para hablar con la malla Thread, y:
 - Aplica la **lógica diferenciada** de seguridad y envía órdenes CoAP:
   - **Gas CH₄/GLP alto (Nodo 1)** → `PUT /act/cutoff` (cortar gas) + `PUT /act/alarm`. **No** extractor.
   - **CO alto / sobretemperatura (Nodo 2/3)** → `PUT /act/extractor` + `PUT /act/alarm`.
-  - **Nodo caído / sonda en falla** → estado seguro.
+  - **Nodo caído / sonda en falla** → diagnóstico explícito; se conservan demandas activas hasta recuperación válida. Las protecciones locales siguen ejecutándose en cada ESP32.
 - Refleja el estado en **5 LEDs** (parametrizables por GPIO).
 - Expone un **panel web** (FastAPI) con el estado de la malla y los nodos.
 
 > Lenguaje: **Python 3** (según decisión del equipo). Los índices de gas/CO son
 > 0–100, no ppm. Prototipo académico.
+
+## Corrección de integración y diagnóstico — 03/12/2026
+
+Revisión del panel: **`diagnostico-nodos-r1`**. Ver el
+[diagnóstico completo y plan de banco](../../docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
+
+- La comunicación, la falla de sonda y la salida lógica se muestran por separado.
+  `RESPONDE` no garantiza una lectura válida; `x=1` no confirma giro del motor.
+- Las órdenes remotas tienen encendido y apagado con histéresis. En N2 se combinan
+  con la protección local: **local OR remota**. Requiere grabar el firmware corregido
+  de N2; actualizar únicamente Python no resuelve el arbitraje anterior.
+- Los umbrales web pertenecen a la **central**. No reescriben los umbrales del ESP32.
+  Apagados nuevos: `co_extraccion_apagado` y `co_alarma_apagado`.
+- Un archivo antiguo con ON=6 y sin apagado conserva ON=6 y aplica OFF=4 provisional,
+  con aviso visible hasta guardar. Es una migración, **no una calibración de CO**.
+  Un apagado explícito mayor o igual al encendido se rechaza.
+- Una lectura inválida no cancela una demanda activa. Una orden remota heredada y
+  de origen desconocido no se cancela hasta obtener telemetría sana de los tres nodos.
+- Nodo 1 conserva el corte; **la central no reabre automáticamente**.
+- Fecha y hora completas en `America/Bogota` (configurable con `SCI_TIMEZONE`);
+  el timeout utiliza reloj monotónico. La revisión y zona también salen en `/api/estado`.
+- El panel muestra errores del bucle CoAP y órdenes sin confirmar. Un ACK acredita
+  aceptación por firmware, no actuación física.
+
+**Límite del prototipo:** la política local de N2 puede activar extracción mientras
+otro nodo informa gas combustible. No existe un enclavamiento global validado para
+esa combinación; el panel la advierte. La maqueta no debe accionar combustible real.
 
 ## Archivos
 
@@ -168,7 +195,9 @@ BeaglePlay lo persiste en `/var/lib/openthread/` y lo restaura en cada arranque
 del `ot-daemon.service`. El firmware de los nodos lleva ese mismo dataset fijo,
 de modo que al encenderlos se unen automáticamente a la malla de la central.
 
-> **Nota de estado:** el demonio y el panel están implementados pero la prueba
-> end-to-end con los 3 nodos respondiendo CoAP real está **pendiente** (los nodos
-> no estaban conectados al momento de escribir esto). Verificación cruzada según
-> la matriz del proyecto.
+> **Actualización del 03/12:** el equipo accedió por USB-C a
+> `http://192.168.7.2:8080/` y reportó nodos comunicando. La captura y las pruebas
+> parciales revelaron problemas de arbitraje, diagnóstico y alimentación. La
+> corrección debe compilarse, desplegarse y repetirse físicamente antes de aprobar
+> la integración en la matriz. La conectividad observada no valida por sí sola
+> todos los mecanismos de seguridad.

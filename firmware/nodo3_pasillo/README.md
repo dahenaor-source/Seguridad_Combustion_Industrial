@@ -1,6 +1,6 @@
 # Nodo 3 — Pasillo de operarios: MQ-7 y baliza audible/visual (ESP32-C6)
 
-**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Estado documental:** 30/11/2026. **Código existente:** [`main/nodo3_pasillo.c`](main/nodo3_pasillo.c), **sin modificaciones aquí**.
+**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Actualización diagnóstica:** 03/12/2026. **Código:** [`main/nodo3_pasillo.c`](main/nodo3_pasillo.c).
 
 > **Resultado central:** el 30/11 se observó por serial y físicamente una prueba local: sensor MQ-7 desconectado → `falla=1` + `baliza=ON` → LED convencional parpadea y buzzer suena; reconectado posteriormente por el equipo → `falla=0` + `baliza=OFF`. **No implica integración todavía con la BeaglePlay** ni sensor calibrado.
 
@@ -40,12 +40,19 @@ Vigilar la atmósfera del pasillo de operarios con MQ-7 y alertar con buzzer y L
 
 | Recurso | Método | Payload | Función |
 |---|---|---|---|
-| `/env/air` | GET | CBOR `{t,c,a,f}` | tipo de nodo, índice de CO, alarma, falla de sonda |
+| `/env/air` | GET | CBOR `{t,c,a,f,m,r,q,l,R}` | tipo, índice, alarma, falla, ADC y demandas local/remota |
 | `/act/alarm` | PUT confirmable | CBOR entero `1`/`0` | alarma remota idempotente según código |
 
 El receptor de comandos existe en firmware, pero **no hay todavía evidencia de activación desde BeaglePlay**. Los mensajes OpenThread `Send Advertisement`, `Sent IPv6 UDP msg` no prueban la conexión de malla con otros nodos.
 
 ## 5. Lógica y umbrales en firmware
+
+**Revisión `SCI_DIAG_ADC_R1`:** se publican `m/r/q` para identificar la muestra ADC
+actual y `l/R` para distinguir alarma local/remota. `c=2,f=1` puede ser el último
+índice válido retenido durante un fallo; no acredita una lectura actual baja.
+Se mantienen los límites originales 50..3150 mV y su reacción inmediata. No se
+han reducido para ocultar la falla intermitente reportada el 03/12: primero medir
+alimentación y señal. Ver [diagnóstico completo](../../docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
 
 ```c
 #define UMBRAL_CO_ALARMA       45.0f

@@ -62,6 +62,7 @@
 
 /* ----- Serializacion CBOR (componente espressif/cbor = TinyCBOR) ----- */
 #include "cbor.h"
+#include "extractor_control.h"
 
 /* NOTA: el sensor ambiental de este montaje es un BMP180 (GY-68), que mide
  * temperatura y presion (no humedad ni VOC). El driver se implementa abajo
@@ -114,8 +115,8 @@ static const char *TAG = "nodo2_horno";
 /* --- Umbrales (se calibran en campo).
  *  co_pct: indice de CO normalizado 0..100.
  *  temp:   grados Celsius del BMP180.                                           --- */
-/* Umbrales calibrados al MQ-7 real del montaje:
- *   aire limpio ~5% (35 mV), con gas sube hasta ~25% (380 mV).                  */
+/* Indice experimental = 100 * mV / 3000, filtrado; no es ppm ni calibracion
+ * de concentracion. Por esta formula 35 mV son ~1.17 y 380 mV son ~12.67. */
 #define UMBRAL_CO_ALERTA        15.0f      /* aviso temprano de CO                */
 #define UMBRAL_CO_EXTRACCION    18.0f      /* enciende extractor al 100%          */
 #define UMBRAL_CO_APAGADO       12.0f      /* histeresis: por debajo, apaga       */
@@ -147,6 +148,14 @@ static adc_oneshot_unit_handle_t s_adc_handle = NULL;
 static adc_cali_handle_t         s_adc_cali   = NULL;
 static bool                      s_adc_cali_ok = false;
 
+/* Diagnostico ADC: m/r=-1 si no disponibles; q: 0=valida, 1=lectura,
+ * 2=conversion/calibracion, 3=nivel bajo, 4=nivel alto, 5=sin primera muestra.
+ * m esta medido en el GPIO ADC, despues del divisor. c conserva el ultimo
+ * indice valido durante un fallo. */
+static volatile int              s_adc_raw = -1;
+static volatile int              s_adc_mv = -1;
+static volatile int              s_adc_causa = 5;
+
 static float   s_ventana[VENTANA_FILTRO] = {0};
 static int     s_ventana_idx = 0;
 static bool    s_ventana_llena = false;
@@ -158,6 +167,10 @@ static volatile bool   s_sensor_falla = false;
 static volatile bool   s_bme_ok   = false;
 static volatile estado_extractor_t s_estado = EXTRACTOR_OFF;
 static int             s_cuenta_implausible = 0;  /* lecturas malas seguidas */
+static volatile bool   s_extractor_local = false;
+static volatile bool   s_extractor_remoto = false;
+/* Muestreo y manejador CoAP comparten el arbitraje de salida. */
+static portMUX_TYPE    s_extractor_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static otCoapResource s_recurso_ext;        /* /act/extractor */
 static otCoapResource s_recurso_env;        /* /env/air       */
@@ -175,20 +188,6 @@ static struct {
 /* ============================================================================
  *  CONTROL DEL RELE / EXTRACTOR
  * ========================================================================== */
-static void extractor_encender(void)
-{
-    gpio_set_level(RELE_EXTRACTOR_GPIO, RELE_ON_EXTRACTOR);
-    s_estado = EXTRACTOR_ON;
-    ESP_LOGW(TAG, "Extractor ENCENDIDO (purga de aire al 100%%)");
-}
-
-static void extractor_apagar(void)
-{
-    gpio_set_level(RELE_EXTRACTOR_GPIO, RELE_OFF_EXTRACTOR);
-    s_estado = EXTRACTOR_OFF;
-    ESP_LOGI(TAG, "Extractor APAGADO (aire en rango seguro)");
-}
-
 static void rele_init(void)
 {
     gpio_config_t io = {
@@ -199,7 +198,8 @@ static void rele_init(void)
         .intr_type    = GPIO_INTR_DISABLE,
     };
     ESP_ERROR_CHECK(gpio_config(&io));
-    extractor_apagar();   /* arranque: extractor apagado para ahorrar energia */
+    gpio_set_level(RELE_EXTRACTOR_GPIO, RELE_OFF_EXTRACTOR);
+    s_estado = EXTRACTOR_OFF;
 }
 
 /* ============================================================================
@@ -225,7 +225,7 @@ static void adc_init(void)
     if (adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_adc_cali) == ESP_OK) {
         s_adc_cali_ok = true;
     } else {
-        ESP_LOGW(TAG, "Calibracion ADC no disponible; se usa valor crudo");
+        ESP_LOGW(TAG, "Calibracion ADC no disponible: no se confunden cuentas con mV");
     }
 }
 
@@ -244,21 +244,33 @@ static float filtro_media_movil(float muestra)
 static float leer_co(void)
 {
     int raw = 0;
+    s_adc_raw = -1;
+    s_adc_mv = -1;
     if (adc_oneshot_read(s_adc_handle, MQ7_ADC_CHANNEL, &raw) != ESP_OK) {
-        s_cuenta_implausible++;
+        s_adc_causa = 1;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
         if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) s_sensor_falla = true;
         return s_co_pct;
     }
-    int mv = raw;
-    if (s_adc_cali_ok) adc_cali_raw_to_voltage(s_adc_cali, raw, &mv);
+    s_adc_raw = raw;
+    int mv = -1;
+    if (!s_adc_cali_ok ||
+        adc_cali_raw_to_voltage(s_adc_cali, raw, &mv) != ESP_OK) {
+        s_adc_causa = 2;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
+        if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) s_sensor_falla = true;
+        return s_co_pct;
+    }
+    s_adc_mv = mv;
 
     /* Un pico aislado NO marca falla: se exigen FALLA_LECTURAS_MIN seguidas. */
     if (mv < MV_MIN_VALIDO || mv > MV_MAX_VALIDO) {
-        s_cuenta_implausible++;
+        s_adc_causa = mv < MV_MIN_VALIDO ? 3 : 4;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
         if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) {
             if (!s_sensor_falla) {
-                ESP_LOGW(TAG, "MQ-7 implausible (%d mV) x%d -> sonda desconectada",
-                         mv, s_cuenta_implausible);
+                ESP_LOGW(TAG, "MQ-7 implausible (%d mV, raw=%d, q=%d) x%d; revisar alimentacion/señal",
+                         mv, raw, s_adc_causa, s_cuenta_implausible);
             }
             s_sensor_falla = true;
         }
@@ -267,6 +279,7 @@ static float leer_co(void)
 
     s_cuenta_implausible = 0;
     s_sensor_falla = false;
+    s_adc_causa = 0;
 
     float pct = (mv / 3000.0f) * 100.0f;
     if (pct < 0.0f) pct = 0.0f;
@@ -387,34 +400,39 @@ static void bmp180_leer(void)
 /* ============================================================================
  *  LOGICA LOCAL DE SEGURIDAD (autonomia sin central - RF-07)
  * ========================================================================== */
+static void actualizar_extractor(bool nueva_orden_remota, bool demanda_remota)
+{
+    /* El riesgo local conserva la histeresis original. La central puede
+     * pedir extraccion por OTRO nodo: una lectura local baja no cancela R.
+     * Un PUT0 libera R, pero no fuerza a cero una demanda local vigente.
+     * La seccion critica evita que el muestreo y CoAP pisen sus salidas. */
+    portENTER_CRITICAL(&s_extractor_lock);
+    if (nueva_orden_remota) s_extractor_remoto = demanda_remota;
+    s_extractor_local = sci_extractor_local_demand(
+        s_extractor_local, s_sensor_falla, s_co_pct, s_bme_ok, s_temp_c,
+        UMBRAL_CO_EXTRACCION, UMBRAL_CO_APAGADO, UMBRAL_TEMP_ALERTA);
+    bool local = s_extractor_local;
+    bool remoto = s_extractor_remoto;
+    estado_extractor_t nuevo = sci_extractor_output(local, remoto)
+                                ? EXTRACTOR_ON : EXTRACTOR_OFF;
+    bool cambio = nuevo != s_estado;
+    if (cambio) {
+        gpio_set_level(RELE_EXTRACTOR_GPIO,
+                       nuevo == EXTRACTOR_ON ? RELE_ON_EXTRACTOR : RELE_OFF_EXTRACTOR);
+        s_estado = nuevo;
+    }
+    portEXIT_CRITICAL(&s_extractor_lock);
+    if (cambio) {
+        ESP_LOGI(TAG, "Salida extractor=%s (local=%d remota=%d GPIO%d=%d); sin realimentacion fisica",
+                 nuevo == EXTRACTOR_ON ? "ON" : "OFF", local, remoto,
+                 RELE_EXTRACTOR_GPIO,
+                 nuevo == EXTRACTOR_ON ? RELE_ON_EXTRACTOR : RELE_OFF_EXTRACTOR);
+    }
+}
+
 static void aplicar_logica_local(void)
 {
-    /* Fail-safe inverso: si la sonda de CO falla, encender extractor por
-     * precaucion (en zona de CO ventilar de mas es seguro). */
-    if (s_sensor_falla) {
-        if (s_estado != EXTRACTOR_ON) {
-            ESP_LOGW(TAG, "Sonda CO en falla -> extractor ON (precaucion)");
-            extractor_encender();
-        }
-        return;
-    }
-
-    bool co_alto   = (s_co_pct >= UMBRAL_CO_EXTRACCION);
-    bool temp_alta = (s_bme_ok && s_temp_c >= UMBRAL_TEMP_ALERTA);
-
-    if (co_alto || temp_alta) {
-        if (s_estado != EXTRACTOR_ON) {
-            ESP_LOGW(TAG, "CO=%.1f%% temp=%.1fC -> ENCENDER extractor",
-                     s_co_pct, s_temp_c);
-            extractor_encender();
-        }
-    } else if (s_co_pct <= UMBRAL_CO_APAGADO &&
-               (!s_bme_ok || s_temp_c < UMBRAL_TEMP_ALERTA)) {
-        /* Histeresis: solo apaga cuando el CO baja del umbral de apagado. */
-        if (s_estado != EXTRACTOR_OFF) {
-            extractor_apagar();
-        }
-    }
+    actualizar_extractor(false, false);
 }
 
 /* ============================================================================
@@ -426,12 +444,14 @@ static void aplicar_logica_local(void)
  *    "h": humedad relativa % (entero)
  *    "x": estado extractor (0 off, 1 on)
  *    "f": flag de falla de sonda (0/1)
+ *    "m", "r", "q": milivoltios, cuentas ADC y causa de muestra
+ *    "l", "R": demanda local y remota; x informa salida logica, no tacometro
  * ========================================================================== */
 static int construir_cbor_env(uint8_t *buf, size_t buf_len)
 {
     CborEncoder enc, mapa;
     cbor_encoder_init(&enc, buf, buf_len, 0);
-    cbor_encoder_create_map(&enc, &mapa, 6);
+    cbor_encoder_create_map(&enc, &mapa, 11);
 
     cbor_encode_text_stringz(&mapa, "t");
     cbor_encode_uint(&mapa, 2);
@@ -451,8 +471,21 @@ static int construir_cbor_env(uint8_t *buf, size_t buf_len)
     cbor_encode_text_stringz(&mapa, "f");
     cbor_encode_uint(&mapa, s_sensor_falla ? 1 : 0);
 
-    cbor_encoder_close_container(&enc, &mapa);
-    return (int)cbor_encoder_get_buffer_size(&enc, buf);
+    cbor_encode_text_stringz(&mapa, "m");
+    cbor_encode_int(&mapa, s_adc_mv);
+    cbor_encode_text_stringz(&mapa, "r");
+    cbor_encode_int(&mapa, s_adc_raw);
+    cbor_encode_text_stringz(&mapa, "q");
+    cbor_encode_uint(&mapa, s_adc_causa);
+    cbor_encode_text_stringz(&mapa, "l");
+    cbor_encode_uint(&mapa, s_extractor_local ? 1 : 0);
+    cbor_encode_text_stringz(&mapa, "R");
+    cbor_encode_uint(&mapa, s_extractor_remoto ? 1 : 0);
+
+    if (cbor_encoder_close_container(&enc, &mapa) != CborNoError) return -1;
+    if (cbor_encoder_get_extra_bytes_needed(&enc) != 0) return -1;
+    size_t encoded_len = cbor_encoder_get_buffer_size(&enc, buf);
+    return encoded_len <= buf_len ? (int)encoded_len : -1;
 }
 
 /* ============================================================================
@@ -466,6 +499,10 @@ static void env_air_handler(void *ctx, otMessage *msg, const otMessageInfo *info
 
     uint8_t payload[52];
     int len = construir_cbor_env(payload, sizeof(payload));
+    if (len < 0) {
+        ESP_LOGE(TAG, "Telemetria CBOR no cabe en el buffer; no se envia truncada");
+        return;
+    }
 
     otMessage *resp = otCoapNewMessage(ot, NULL);
     if (resp == NULL) return;
@@ -485,7 +522,8 @@ static void env_air_handler(void *ctx, otMessage *msg, const otMessageInfo *info
 
 /* ============================================================================
  *  RECURSO CoAP  /act/extractor  (PUT CON idempotente)
- *  Payload CBOR: entero  1 = encender , 0 = apagar
+ *  Payload CBOR: entero 1 = solicitar extraccion, 0 = liberar solicitud remota.
+ *  La salida sigue ON mientras haya demanda local, aunque llegue un PUT0.
  * ========================================================================== */
 static void act_extractor_handler(void *ctx, otMessage *msg, const otMessageInfo *info)
 {
@@ -521,16 +559,9 @@ static void act_extractor_handler(void *ctx, otMessage *msg, const otMessageInfo
 
     otCoapCode resp_code = OT_COAP_CODE_CHANGED;  /* 2.04 */
     if (encender == 1) {
-        extractor_encender();   /* idempotente: ON repetido queda ON */
+        actualizar_extractor(true, true);
     } else if (encender == 0) {
-        /* No permitir apagar manualmente si aun hay CO/temperatura peligrosa. */
-        if (s_sensor_falla || s_co_pct >= UMBRAL_CO_EXTRACCION ||
-            (s_bme_ok && s_temp_c >= UMBRAL_TEMP_ALERTA)) {
-            resp_code = OT_COAP_CODE_FORBIDDEN;   /* 4.03 */
-            ESP_LOGW(TAG, "Rechazado apagar extractor: condicion de riesgo vigente");
-        } else {
-            extractor_apagar();
-        }
+        actualizar_extractor(true, false);
     } else {
         resp_code = OT_COAP_CODE_BAD_REQUEST;     /* 4.00 */
     }
@@ -591,9 +622,11 @@ static void tarea_sensor(void *arg)
         if (cambio || es_latido || s_sensor_falla) {
             co_prev = s_co_pct;
             if (es_latido) ultimo_latido = xTaskGetTickCount();
-            ESP_LOGI(TAG, "CO=%.1f%% temp=%.1fC hum=%.0f%% extractor=%s falla=%d",
-                     s_co_pct, s_temp_c, s_hum_pct,
-                     s_estado == EXTRACTOR_ON ? "ON" : "OFF", s_sensor_falla);
+            ESP_LOGI(TAG, "CO=%.1f%% temp=%.1fC extractor=%s (rem=%d loc=%d) falla=%d ADC=%d mV raw=%d q=%d",
+                     s_co_pct, s_temp_c,
+                     s_estado == EXTRACTOR_ON ? "ON" : "OFF",
+                     s_extractor_remoto, s_extractor_local, s_sensor_falla,
+                     s_adc_mv, s_adc_raw, s_adc_causa);
         }
 
         vTaskDelay(pdMS_TO_TICKS(PERIODO_MUESTREO_MS));
@@ -674,6 +707,8 @@ static void tarea_openthread(void *arg)
 void app_main(void)
 {
     ESP_LOGI(TAG, "=== NODO 2 - Cuerpo del Horno / Chimenea y Extraccion ===");
+    ESP_LOGI(TAG, "Firmware SCI_DIAG_ADC_R1; CO local ON=%.1f OFF=%.1f; temp=%.1f; demanda local OR remota",
+             UMBRAL_CO_EXTRACCION, UMBRAL_CO_APAGADO, UMBRAL_TEMP_ALERTA);
 
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());

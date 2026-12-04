@@ -134,6 +134,14 @@ static adc_oneshot_unit_handle_t s_adc_handle = NULL;
 static adc_cali_handle_t         s_adc_cali   = NULL;
 static bool                      s_adc_cali_ok = false;
 
+/* Diagnostico de la muestra actual en el pin ADC, despues del divisor.
+ * -1 = dato no disponible. q: 0=valida, 1=lectura, 2=conversion/calibracion,
+ * 3=nivel bajo, 4=nivel alto, 5=sin primera muestra. g conserva el ultimo
+ * indice valido durante un fallo y no debe interpretarse como dato fresco. */
+static volatile int              s_adc_raw = -1;
+static volatile int              s_adc_mv = -1;
+static volatile int              s_adc_causa = 5;
+
 static float                     s_ventana[VENTANA_FILTRO] = {0};
 static int                       s_ventana_idx = 0;
 static bool                      s_ventana_llena = false;
@@ -211,7 +219,7 @@ static void adc_init(void)
     if (adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_adc_cali) == ESP_OK) {
         s_adc_cali_ok = true;
     } else {
-        ESP_LOGW(TAG, "Calibracion ADC no disponible; se usa valor crudo");
+        ESP_LOGW(TAG, "Calibracion ADC no disponible: no se confunden cuentas con mV");
     }
 }
 
@@ -238,27 +246,37 @@ static float filtro_media_movil(float muestra)
 static float leer_gas(void)
 {
     int raw = 0;
+    s_adc_raw = -1;
+    s_adc_mv = -1;
     if (adc_oneshot_read(s_adc_handle, MQ6_ADC_CHANNEL, &raw) != ESP_OK) {
-        s_cuenta_implausible++;
+        s_adc_causa = 1;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
         if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) s_sensor_falla = true;
         return s_gas_pct;
     }
+    s_adc_raw = raw;
 
-    int mv = raw;
-    if (s_adc_cali_ok) {
-        adc_cali_raw_to_voltage(s_adc_cali, raw, &mv);  /* mv = milivoltios */
+    int mv = -1;
+    if (!s_adc_cali_ok ||
+        adc_cali_raw_to_voltage(s_adc_cali, raw, &mv) != ESP_OK) {
+        s_adc_causa = 2;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
+        if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) s_sensor_falla = true;
+        return s_gas_pct;
     }
+    s_adc_mv = mv;
 
     /* Plausibilidad: el divisor entrega ~0.1..3.0 V en operacion valida.
      * < 50 mV   -> sonda desconectada / sin alimentacion del calefactor.
      * > 3250 mV -> saturacion / cortocircuito.
      * Un pico aislado NO marca falla: se exigen FALLA_LECTURAS_MIN seguidas.    */
     if (mv < MV_MIN_VALIDO || mv > MV_MAX_VALIDO) {
-        s_cuenta_implausible++;
+        s_adc_causa = mv < MV_MIN_VALIDO ? 3 : 4;
+        if (s_cuenta_implausible < FALLA_LECTURAS_MIN) s_cuenta_implausible++;
         if (s_cuenta_implausible >= FALLA_LECTURAS_MIN) {
             if (!s_sensor_falla) {
-                ESP_LOGW(TAG, "MQ-6 implausible (%d mV) x%d -> sonda desconectada",
-                         mv, s_cuenta_implausible);
+                ESP_LOGW(TAG, "MQ implausible (%d mV, raw=%d, q=%d) x%d; revisar alimentacion/señal",
+                         mv, raw, s_adc_causa, s_cuenta_implausible);
             }
             s_sensor_falla = true;
         }
@@ -268,6 +286,7 @@ static float leer_gas(void)
     /* Lectura valida: reiniciar el contador y limpiar la falla. */
     s_cuenta_implausible = 0;
     s_sensor_falla = false;
+    s_adc_causa = 0;
 
     /* Normaliza 0..3000 mV -> 0..100 (indice de concentracion). */
     float pct = (mv / 3000.0f) * 100.0f;
@@ -311,12 +330,13 @@ static void aplicar_logica_local(void)
  *    "g": indice de gas combustible 0..100 (entero)
  *    "v": estado valvula (0 abierta, 1 cerrada)
  *    "f": flag de falla de sonda (0/1)
+ *    "m", "r", "q": milivoltios, cuentas ADC y causa de muestra (ver estado)
  * ========================================================================== */
 static int construir_cbor_env(uint8_t *buf, size_t buf_len)
 {
     CborEncoder enc, mapa;
     cbor_encoder_init(&enc, buf, buf_len, 0);
-    cbor_encoder_create_map(&enc, &mapa, 4);
+    cbor_encoder_create_map(&enc, &mapa, 7);
 
     cbor_encode_text_stringz(&mapa, "t");
     cbor_encode_uint(&mapa, 1);                      /* nodo 1 */
@@ -330,8 +350,17 @@ static int construir_cbor_env(uint8_t *buf, size_t buf_len)
     cbor_encode_text_stringz(&mapa, "f");
     cbor_encode_uint(&mapa, s_sensor_falla ? 1 : 0);
 
-    cbor_encoder_close_container(&enc, &mapa);
-    return (int)cbor_encoder_get_buffer_size(&enc, buf);
+    cbor_encode_text_stringz(&mapa, "m");
+    cbor_encode_int(&mapa, s_adc_mv);
+    cbor_encode_text_stringz(&mapa, "r");
+    cbor_encode_int(&mapa, s_adc_raw);
+    cbor_encode_text_stringz(&mapa, "q");
+    cbor_encode_uint(&mapa, s_adc_causa);
+
+    if (cbor_encoder_close_container(&enc, &mapa) != CborNoError) return -1;
+    if (cbor_encoder_get_extra_bytes_needed(&enc) != 0) return -1;
+    size_t encoded_len = cbor_encoder_get_buffer_size(&enc, buf);
+    return encoded_len <= buf_len ? (int)encoded_len : -1;
 }
 
 /* ============================================================================
@@ -349,6 +378,10 @@ static void env_air_handler(void *ctx, otMessage *msg, const otMessageInfo *info
 
     uint8_t payload[52];
     int len = construir_cbor_env(payload, sizeof(payload));
+    if (len < 0) {
+        ESP_LOGE(TAG, "Telemetria CBOR no cabe en el buffer; no se envia truncada");
+        return;
+    }
 
     otMessage *resp = otCoapNewMessage(ot, NULL);
     if (resp == NULL) return;
@@ -492,9 +525,9 @@ static void tarea_sensor(void *arg)
         if (cambio || es_latido || s_sensor_falla) {
             gas_prev = gas;
             if (es_latido) ultimo_latido = xTaskGetTickCount();
-            ESP_LOGI(TAG, "gas=%.1f%% valvula=%s falla=%d",
+            ESP_LOGI(TAG, "gas=%.1f%% valvula=%s falla=%d ADC=%d mV raw=%d q=%d",
                      gas, s_estado == VALVULA_CERRADA ? "CERRADA" : "ABIERTA",
-                     s_sensor_falla);
+                     s_sensor_falla, s_adc_mv, s_adc_raw, s_adc_causa);
         }
 
         vTaskDelay(pdMS_TO_TICKS(PERIODO_MUESTREO_MS));
@@ -586,6 +619,8 @@ static void tarea_openthread(void *arg)
 void app_main(void)
 {
     ESP_LOGI(TAG, "=== NODO 1 - Tren de Gas y Corte de Suministro ===");
+    ESP_LOGI(TAG, "Firmware SCI_DIAG_ADC_R1; corte local=%.1f; arranque CERRADA; telemetria m/r/q",
+             UMBRAL_GAS_CORTE);
 
     ESP_ERROR_CHECK(nvs_flash_init());
 

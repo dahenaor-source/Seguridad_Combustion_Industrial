@@ -8,12 +8,19 @@
 
 | Módulo | Función y montaje | Firmware / documentación | Evidencia |
 |---|---|---|---|
-| **[Nodo 1 — Tren de gas](firmware/nodo1_tren_gas/README.md)** | Sensor MQ (*referencia física por confirmar*), relé y pilotos **verde/rojo** que **simulan** una electroválvula; no hay válvula real | [ESP32-C6, GPIO2 y GPIO4](firmware/nodo1_tren_gas/) | [Diagnóstico eléctrico](docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md) · [Fotos](docs/evidencias/README.md#nodo-1--sensor-combustible-relé-y-pilotos-verderojo) |
+| **[Nodo 1 — Tren de gas](firmware/nodo1_tren_gas/README.md)** | **MQ-6**, referencia confirmada por el equipo el 03/12; relé y pilotos **verde/rojo** que **simulan** una electroválvula | [ESP32-C6, GPIO2 y GPIO4](firmware/nodo1_tren_gas/) | [Diagnóstico eléctrico](docs/evidencias/NODO1_DIAGNOSTICO_2026-11-30.md) · [Fotos](docs/evidencias/README.md#nodo-1--sensor-combustible-relé-y-pilotos-verderojo) |
 | **[Nodo 2 — Horno y chimenea](firmware/nodo2_horno/README.md)** | MQ-7, **BMP180 GY-68** (temperatura/presión, no humedad), relé y ventilador | [ESP32-C6, GPIO3/5/6/7](firmware/nodo2_horno/) | [Fotos](docs/evidencias/README.md#nodo-2--sensor-de-co-sensor-digital-relé-y-ventilador) |
 | **[Nodo 3 — Pasillo](firmware/nodo3_pasillo/README.md)** | MQ-7, buzzer y LED **convencional**; alarma local por sonda inválida observada | [ESP32-C6, GPIO3/10/11](firmware/nodo3_pasillo/) | [Registro serial](docs/evidencias/NODO3_PRUEBA_SERIAL_2026-11-30.md) · [Video parcial](docs/evidencias/video/N3_demostracion_serie_y_baliza_2026-11-30.mp4) |
-| **[BeaglePlay — Central Linux](beagleplay/README.md)** | SBC con Debian; OTBR/Thread (RCP ESP32-C6), demonio Python, panel web, 5 LEDs USR, factory reset (RF-02) y config web (RF-01) | [Central (código)](beagleplay/central/README.md) · [Integración](beagleplay/README.md) | **OBS-P parcial** (02–03/12): software montado como servicios systemd; falta integración con nodos y verificación cruzada |
+| **[BeaglePlay — Central Linux](beagleplay/README.md)** | SBC con Debian; OTBR/Thread (RCP ESP32-C6), demonio Python, panel web, 5 LEDs USR, factory reset (RF-02) y config web (RF-01) | [Central (código)](beagleplay/central/README.md) · [Integración](beagleplay/README.md) | **OBS-P parcial** (02–03/12): servicios systemd y comunicación con nodos observados; depuración y verificación cruzada pendientes |
 
 [**Ver fotografías del conjunto**](docs/evidencias/README.md#evidencia-general-del-sistema)
+
+**Diagnóstico de integración del 03/12 y corrección preparada:**
+[nodos, umbrales, alimentación y panel](docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
+Incluye pruebas de software; la compilación completa ESP-IDF, el flasheo y la
+repetición física del ensayo siguen pendientes. El equipo reportó comunicación
+con la central, alarma desde N2 hacia N3 y arranque del ventilador; estos avances
+son observaciones parciales y no una aprobación integral de la matriz.
 
 ## Entregables académicos
 
@@ -27,7 +34,7 @@
 | Descripción y arquitectura | Esta portada + [Arquitectura](docs/ARQUITECTURA.md) |
 | Análisis de requerimientos | [Requerimientos funcionales y no funcionales](docs/REQUERIMIENTOS.md) |
 | Matriz de pruebas unitarias y de integración | [Matriz de verificación](docs/MATRIZ_DE_VERIFICACION.md) — herramientas, implementador, verificador, evidencia y estado |
-| Código del sistema | [Firmware ESP32-C6](firmware/) + [BeaglePlay](beagleplay/) (integración pendiente) |
+| Código del sistema | [Firmware ESP32-C6](firmware/) + [BeaglePlay](beagleplay/) (validación integral pendiente) |
 | Bring-up, factory reset y operación | [Manual de usuario](docs/MANUAL_USUARIO.md) — procedimientos previstos, por validar en BeaglePlay |
 | Roles y aportes del equipo | [Roles y aportes](docs/ROLES_Y_APORTES.md) — completar nombres y firmas reales |
 | Declaración de IA y resultados de chats | [Uso y verificación de IA](docs/USO_IA.md) · [Resultados de chats](docs/ia/RESULTADOS_CHATS.md) — faltan exportaciones completas |
@@ -37,10 +44,10 @@
 
 ## Estado comprobado y pendientes
 
-- **Nodo 1:** inspecciones eléctricas parciales documentadas. No se ha demostrado el encendido seguro del conjunto ni la conmutación completa del relé y pilotos.
-- **Nodo 2:** código y montaje fotografiado. Las fotografías **no prueban** lectura I²C ni actuación bajo umbral; anexar ensayo y registro independiente.
-- **Nodo 3:** monitor serial, lectura de índice experimental, alarma local ante desconexión del MQ-7 y recuperación al reconectarlo **observados**. No significa calibración a ppm ni enlace verificado con BeaglePlay.
-- **BeaglePlay:** malla Thread (OpenThread + RCP ESP32-C6, `leader` en canal 25, dataset persistente), demonio Python con lógica diferenciada, panel web, 5 LEDs USR, factory reset por botón (RF-02) y configuración por web (RF-01) **montados y corriendo como servicios systemd** (02–03/12). **Pendientes:** integración end-to-end con los 3 nodos, SoftAP del bring-up sin consola, instrumentación de recursos y verificación cruzada. Código en [`beagleplay/central/`](beagleplay/central/).
+- **Nodo 1:** MQ-6 y simulación con LEDs confirmados por el equipo. Inspecciones eléctricas parciales documentadas; diferencias entre jack/USB y conmutación completa pendientes de medición.
+- **Nodo 2:** el equipo reportó lectura de sensores, alarma en N3 y arranque del ventilador el 03/12. El conflicto entre umbral web y control local se corrige en código; falta compilar, grabar y repetir el ensayo con registro independiente.
+- **Nodo 3:** alarma local ante desconexión y recuperación observadas el 30/11; alarma desde la central reportada el 03/12. Persiste una falla intermitente por diagnosticar eléctricamente. No hay calibración a ppm demostrada.
+- **BeaglePlay:** malla Thread, demonio, panel y servicios de configuración/reset montados; acceso al panel USB y comunicación con nodos reportados (02–03/12). La captura de integración muestra rol `router`, distinto de `leader` observado antes; ambos son roles operativos. **Pendientes:** validar esta corrección en hardware, instrumentación de recursos y verificación cruzada. Código en [`beagleplay/central/`](beagleplay/central/).
 - **Carcasa final, validación cruzada y video completo:** pendientes de evidencias verificadas.
 
 La matriz utiliza **OBS-P** (observado pendiente de repetición cruzada), **PEND** y **APROB**. Solo marcar APROB con medición, registro y persona verificadora diferente de quien implementó.

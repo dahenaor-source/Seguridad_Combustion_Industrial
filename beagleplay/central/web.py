@@ -22,7 +22,13 @@ Arranque:  uvicorn web:app --host 0.0.0.0 --port 8080
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
 import time
+from contextlib import suppress
+from datetime import datetime, timezone
+from html import escape
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -31,6 +37,16 @@ import central
 import config
 
 app = FastAPI(title="Central SCI — Seguridad de Combustion Industrial")
+log = logging.getLogger("central.web")
+REVISION_PANEL = "diagnostico-nodos-r1"
+ZONA_HORARIA = os.environ.get("SCI_TIMEZONE", "America/Bogota")
+try:
+    _TZ = ZoneInfo(ZONA_HORARIA)
+except ZoneInfoNotFoundError:
+    log.error("Zona %s no disponible; mostrar UTC y revisar tzdata", ZONA_HORARIA)
+    ZONA_HORARIA = "UTC"
+    _TZ = timezone.utc
+_control_task: asyncio.Task | None = None
 
 _TIPO_NOMBRE = {
     central.TIPO_TREN_GAS: "Nodo 1 — Tren de gas",
@@ -45,6 +61,8 @@ _CSS = """
  th,td{border:1px solid #333;padding:.4rem .6rem;text-align:left;font-size:.9rem}
  th{background:#1b1e26}
  .ok{color:#4ade80} .bad{color:#f87171} .muted{color:#888}
+ .warn{color:#fbbf24} .notice{padding:.8rem;border:1px solid #555;border-radius:.5rem}
+ .table-wrap{overflow-x:auto} td{vertical-align:top} small{font-size:.8rem}
  .led{display:inline-block;padding:.3rem .6rem;margin:.2rem;border-radius:.4rem;font-size:.8rem}
  .led.on{background:#b91c1c;color:#fff} .led.off{background:#1b1e26;color:#666}
  .led.on:first-child{background:#15803d}
@@ -62,19 +80,44 @@ _CSS = """
 
 @app.on_event("startup")
 async def _arrancar_demonio() -> None:
-    asyncio.create_task(central.main())
+    global _control_task
+    _control_task = asyncio.create_task(central.main(), name="control-central-sci")
+    _control_task.add_done_callback(_control_terminado)
+
+
+def _control_terminado(task: asyncio.Task) -> None:
+    if task.cancelled():
+        return
+    error = task.exception()
+    mensaje = str(error) if error else "El bucle de control termino inesperadamente"
+    central.STATE["estado_control"] = "error"
+    central.STATE["error_control"] = mensaje
+    central.STATE.setdefault("leds", {})["FALLO"] = True
+    log.error("Control detenido: %s", mensaje)
+
+
+@app.on_event("shutdown")
+async def _detener_demonio() -> None:
+    if _control_task is not None:
+        _control_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await _control_task
 
 
 @app.get("/api/estado")
 async def api_estado() -> JSONResponse:
-    return JSONResponse(central.STATE)
+    return JSONResponse({**central.STATE,
+                         "revision_panel": REVISION_PANEL,
+                         "zona_horaria": ZONA_HORARIA,
+                         "hora_servidor": datetime.now(_TZ).isoformat()})
 
 
 def _form_html(cfg: dict, mensaje: str = "") -> str:
-    u = cfg["umbrales"]
-    z = cfg["zonas"]
+    u = {k: escape(str(v), quote=True) for k, v in cfg["umbrales"].items()}
+    z = {k: escape(str(v), quote=True) for k, v in cfg["zonas"].items()}
     w = cfg["wifi"]
-    aviso = f"<p class='ok'>{mensaje}</p>" if mensaje else ""
+    aviso = f"<p class='notice'>{escape(mensaje)}</p>" if mensaje else ""
+    aviso += _lista_html(cfg.get("_avisos_configuracion", []), "warn")
     primera_vez = not cfg.get("configurado", False)
     titulo = ("Configuracion inicial (bring-up)" if primera_vez
               else "Reconfigurar central")
@@ -86,7 +129,7 @@ def _form_html(cfg: dict, mensaje: str = "") -> str:
  <form method="post" action="/configurar">
   <fieldset><legend>Red WiFi (para el cambio de sitio)</legend>
    <label>Nombre de la red (SSID)</label>
-   <input name="ssid" value="{w['ssid']}" placeholder="Mi_WiFi">
+   <input name="ssid" value="{escape(str(w['ssid']), quote=True)}" placeholder="Mi_WiFi">
    <label>Contrasena</label>
    <input name="passphrase" type="password" placeholder="(dejar vacio = sin cambiar)">
   </fieldset>
@@ -97,16 +140,21 @@ def _form_html(cfg: dict, mensaje: str = "") -> str:
    <label>Nodo 3</label><input name="zona_nodo3" value="{z['nodo3']}">
   </fieldset>
 
-  <fieldset><legend>Umbrales (indices 0–100; temperatura en °C)</legend>
+  <fieldset><legend>Umbrales de la central (indices 0–100; temperatura en °C)</legend>
+   <p class="muted">Estos ajustes gobiernan las ordenes remotas. Cada nodo conserva
+   sus protecciones locales. El apagado debe ser menor que el encendido.</p>
    <label>Nodo 1 — alerta de gas</label><input name="gas_alerta" value="{u['gas_alerta']}">
    <label>Nodo 1 — corte de gas</label><input name="gas_corte" value="{u['gas_corte']}">
    <label>Nodo 2 — CO para extraccion</label><input name="co_extraccion" value="{u['co_extraccion']}">
+   <label>Nodo 2 — CO para liberar extraccion remota</label><input name="co_extraccion_apagado" value="{u['co_extraccion_apagado']}">
    <label>Nodo 2 — temperatura de alerta (°C)</label><input name="temp_alerta" value="{u['temp_alerta']}">
    <label>Nodo 3 — CO para alarma</label><input name="co_alarma" value="{u['co_alarma']}">
+   <label>Nodo 3 — CO para liberar alarma remota</label><input name="co_alarma_apagado" value="{u['co_alarma_apagado']}">
   </fieldset>
 
   <button type="submit">Guardar y aplicar</button>
  </form>
+ <p><a href="/">Volver al panel</a></p>
  <p class="muted">Al guardar con un SSID nuevo, la central intentara conectarse a esa
    red (puede perder esta conexion unos segundos). Prototipo academico.</p>
 </body></html>"""
@@ -127,18 +175,28 @@ async def configurar(
     gas_alerta: str = Form(""),
     gas_corte: str = Form(""),
     co_extraccion: str = Form(""),
+    co_extraccion_apagado: str = Form(""),
     temp_alerta: str = Form(""),
     co_alarma: str = Form(""),
+    co_alarma_apagado: str = Form(""),
 ):
     zonas = {"nodo1": zona_nodo1, "nodo2": zona_nodo2, "nodo3": zona_nodo3}
     umbrales = {
         "gas_alerta": gas_alerta, "gas_corte": gas_corte,
         "co_extraccion": co_extraccion, "temp_alerta": temp_alerta,
         "co_alarma": co_alarma,
+        "co_extraccion_apagado": co_extraccion_apagado,
+        "co_alarma_apagado": co_alarma_apagado,
     }
-    ok, msg = await asyncio.to_thread(
-        config.guardar_configuracion, ssid, passphrase, zonas, umbrales, True
-    )
+    try:
+        ok, msg = await asyncio.to_thread(
+            config.guardar_configuracion, ssid, passphrase, zonas, umbrales, True
+        )
+    except ValueError as exc:
+        return HTMLResponse(_form_html(config.load(), f"No se guardo: {exc}"),
+                            status_code=422)
+    if ok:
+        return RedirectResponse(url="/", status_code=303)
     estado = "Configuracion guardada. " + (msg if ok else f"WiFi: {msg}")
     return HTMLResponse(_form_html(config.load(), estado))
 
@@ -152,55 +210,158 @@ async def raiz() -> str:
     return _panel_html(cfg)
 
 
+def _lista_html(elementos: list, clase: str = "") -> str:
+    if not elementos:
+        return ""
+    return f"<ul class='{clase}'>" + "".join(
+        f"<li>{escape(str(item))}</li>" for item in elementos
+    ) + "</ul>"
+
+
+def _hora_evento(ts: float) -> str:
+    """La zona de presentacion no cambia el instante UTC del evento."""
+    return datetime.fromtimestamp(ts, _TZ).strftime("%Y-%m-%d %H:%M:%S %z")
+
+
+def _edad_estado(s: dict) -> float | None:
+    mono = s.get("updated_monotonic", 0)
+    if mono:
+        return max(0.0, time.monotonic() - mono)
+    if s.get("updated", 0):
+        return max(0.0, time.time() - s["updated"])
+    return None
+
+
+_CALIDAD_ADC = {
+    0: "muestra valida", 1: "error de lectura ADC",
+    2: "sin conversion calibrada", 3: "tension inferior al minimo",
+    4: "tension superior al maximo", 5: "sin primera muestra",
+}
+
+
+def _salida_texto(tipo: int | None, d: dict) -> str:
+    clave, titulo = {1: ("v", "Corte"), 2: ("x", "Extractor"),
+                     3: ("a", "Alarma")}.get(tipo, ("", "Salida"))
+    estado = d.get(clave)
+    if estado not in (0, 1):
+        return "Sin dato de salida"
+    texto = f"{titulo}: {'ON' if estado else 'OFF'} (estado del firmware)"
+    if "l" in d and "R" in d:
+        texto += f"; demanda local={d['l']}, remota={d['R']}"
+    elif tipo == 3 and d.get("f") and estado:
+        texto += "; la falla local del sensor puede mantener la alarma"
+    return texto
+
+
+def _fila_nodo(ip: str, n: dict, edad_panel: float | None) -> str:
+    tipo = n.get("tipo")
+    nombre = _TIPO_NOMBRE.get(tipo, f"Nodo tipo {tipo}")
+    d = n.get("datos", {})
+    caido = n.get("caido", True)
+    fallo = bool(d.get("f", False))
+    q = d.get("q")
+    # q identifica la muestra actual; f puede esperar varias muestras en N1/N2.
+    muestra_invalida = fallo or q not in (None, 0)
+    enlace = "SIN RESPUESTA" if caido else "RESPONDE"
+    sensor = ("SIN DATO ACTUAL" if caido else
+              "FALLA REPORTADA" if fallo else
+              "MUESTRA INVALIDA" if muestra_invalida else "LECTURA VALIDA")
+    clave = "g" if tipo == 1 else "c"
+    indice = d.get(clave)
+    lectura = (f"Indice {'gas' if tipo == 1 else 'CO'}: {indice} / 100"
+               if indice is not None else "Sin lectura")
+    if caido or muestra_invalida:
+        lectura += " — ultimo valor retenido; no representa una lectura actual valida"
+    if tipo == 2 and "T" in d:
+        lectura += f"; temperatura reportada={d['T']} °C"
+    diagnostico = []
+    if "m" in d:
+        diagnostico.append(f"ADC={d['m']} mV" if d["m"] >= 0 else "ADC: sin mV validos")
+    if "r" in d:
+        diagnostico.append(f"cuentas={d['r']}")
+    if q is not None:
+        diagnostico.append(_CALIDAD_ADC.get(q, f"calidad desconocida ({q})"))
+    if not diagnostico:
+        diagnostico.append("Firmware sin diagnostico electrico m/r/q")
+    edad = n.get("edad_s")
+    if edad is not None:
+        edad += edad_panel or 0
+        diagnostico.append(f"ultima respuesta hace {edad:.1f} s")
+    datos = ", ".join(f"{k}={v}" for k, v in d.items()) or "—"
+    return (
+        f"<tr><td>{escape(nombre)}</td><td><small>{escape(ip)}</small></td>"
+        f"<td class='{'bad' if caido else 'ok'}'>{enlace}</td>"
+        f"<td class='{'bad' if caido or muestra_invalida else 'ok'}'>{sensor}</td>"
+        f"<td>{escape(lectura)}<br><small>{escape('; '.join(diagnostico))}</small>"
+        f"<details><summary>Telemetria</summary>{escape(datos)}</details></td>"
+        f"<td>{escape(_salida_texto(tipo, d))}"
+        f"{' — dato anterior' if caido else ''}</td></tr>"
+    )
+
+
 def _panel_html(cfg: dict) -> str:
     s = central.STATE
     z = cfg["zonas"]
-    edad = time.time() - s.get("updated", 0)
-    filas = []
-    for ip, n in s.get("nodos", {}).items():
-        nombre = _TIPO_NOMBRE.get(n.get("tipo"), f"Nodo tipo {n.get('tipo')}")
-        estado = "CAIDO" if n["caido"] else "OK"
-        datos = ", ".join(f"{k}={v}" for k, v in n["datos"].items()) or "—"
-        filas.append(
-            f"<tr><td>{nombre}</td><td>{ip}</td>"
-            f"<td class='{'bad' if n['caido'] else 'ok'}'>{estado}</td>"
-            f"<td>{datos}</td></tr>"
-        )
+    edad = _edad_estado(s)
+    edad_texto = "sin primera actualizacion" if edad is None else f"hace {edad:.0f} s"
+    filas = [_fila_nodo(ip, n, edad) for ip, n in s.get("nodos", {}).items()]
     if not filas:
-        filas.append("<tr><td colspan='4' class='muted'>Sin nodos en la malla todavia.</td></tr>")
+        filas.append("<tr><td colspan='6' class='muted'>Sin nodos en la malla todavia.</td></tr>")
 
     leds = s.get("leds", {})
     chips = "".join(
-        f"<span class='led {'on' if on else 'off'}'>{nombre}</span>"
+        f"<span class='led {'on' if on else 'off'}'>{escape(nombre)}</span>"
         for nombre, on in leds.items()
     )
     acciones = "".join(
-        f"<li>{time.strftime('%H:%M:%S', time.localtime(a['t']))} — {a['msg']}</li>"
+        f"<li>{_hora_evento(a['t'])} — {escape(str(a['msg']))}</li>"
         for a in s.get("acciones", [])
     ) or "<li class='muted'>Sin acciones registradas.</li>"
+    motivos = (_lista_html(s.get("motivos_alarma", []), "warn") +
+               _lista_html(s.get("motivos_fallo", []), "bad") +
+               _lista_html(s.get("advertencias", []), "warn") +
+               _lista_html(cfg.get("_avisos_configuracion", []), "warn"))
+    error = s.get("error_control", "")
+    if error:
+        motivos += f"<p class='bad'>Control: {escape(str(error))}</p>"
+    if edad is not None and edad > 20:
+        motivos += "<p class='warn'>El estado lleva mas de 20 s sin actualizarse. Revise el servicio.</p>"
+    umbrales_activos = s.get("umbrales_efectivos") or cfg["umbrales"]
+    u = {k: escape(str(v)) for k, v in umbrales_activos.items()}
+    texto_umbrales = ("Umbrales efectivos de la central" if s.get("umbrales_efectivos")
+                      else "Ajustes guardados; control aun sin confirmar")
 
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta http-equiv="refresh" content="3">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Central SCI</title><style>{_CSS}</style></head><body>
  <h1>Central SCI — Seguridad de Combustion Industrial</h1>
- <p>Malla Thread: <span class="pill">{s.get('mesh_state','?')}</span>
-    &nbsp; Ultima actualizacion: hace {edad:.0f}s
+ <p>Malla Thread: <span class="pill">{escape(str(s.get('mesh_state','?')))}</span>
+    &nbsp; Ultima actualizacion: {edad_texto}
     &nbsp; <a href="/config">Reconfigurar</a></p>
 
- <h2>Zonas: N1 «{z['nodo1']}» · N2 «{z['nodo2']}» · N3 «{z['nodo3']}»</h2>
+ <p>Hora del servidor: {_hora_evento(time.time())} · zona {escape(ZONA_HORARIA)}.
+    Control: {escape(str(s.get('estado_control', 'iniciando')))}.</p>
+ <h2>Zonas: N1 «{escape(str(z['nodo1']))}» · N2 «{escape(str(z['nodo2']))}» · N3 «{escape(str(z['nodo3']))}»</h2>
 
  <h2>LEDs de estado</h2>
  <div>{chips or "<span class='muted'>sin datos</span>"}</div>
+ {motivos}
+ <p class="muted">{texto_umbrales}: gas alerta/corte={u['gas_alerta']}/{u['gas_corte']};
+ CO N2 ON/OFF={u['co_extraccion']}/{u['co_extraccion_apagado']};
+ temperatura={u['temp_alerta']} °C; CO N3 ON/OFF={u['co_alarma']}/{u['co_alarma_apagado']}.</p>
 
  <h2>Nodos</h2>
- <table>
-  <tr><th>Nodo</th><th>IPv6</th><th>Estado</th><th>Telemetria</th></tr>
+ <div class="table-wrap"><table>
+  <tr><th>Nodo</th><th>IPv6</th><th>Comunicacion</th><th>Sensor</th><th>Lecturas y diagnostico</th><th>Salida logica</th></tr>
   {''.join(filas)}
- </table>
+ </table></div>
+ <p class="muted">ON/OFF indica lo que reporta el firmware. No confirma el movimiento
+ del ventilador ni la conmutacion fisica del rele. Un nodo sin respuesta muestra datos anteriores.</p>
 
- <h2>Ultimas acciones de seguridad</h2>
+ <h2>Ultimas ordenes y respuestas CoAP · {escape(ZONA_HORARIA)}</h2>
  <ul>{acciones}</ul>
 
- <p class="muted">Indices de gas/CO 0–100 (no ppm). Prototipo academico.</p>
+ <p class="muted">Indices de gas/CO 0–100 (no ppm). Prototipo academico.
+ Version del panel: {REVISION_PANEL}.</p>
 </body></html>"""

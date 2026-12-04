@@ -1,0 +1,7 @@
+# Entorno aislado utilizado para las pruebas del parche del 03/12/2026.
+# No instalar estas dependencias sobre el Python del sistema de la BeaglePlay.
+aiocoap==0.4.17
+cbor2==6.3.0
+fastapi==0.165.1
+httpx==0.29.0
+python-multipart==0.0.34

@@ -1,6 +1,6 @@
 # Nodo 1 — Tren de gas: sensor y simulación de corte (ESP32-C6)
 
-**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Estado documental:** 30/11/2026. **Código existente:** [`main/nodo1_tren_gas.c`](main/nodo1_tren_gas.c), **sin cambios en este paquete**.
+**Proyecto:** [Seguridad de Combustión Industrial](../../README.md). **Actualización diagnóstica:** 03/12/2026. **Código:** [`main/nodo1_tren_gas.c`](main/nodo1_tren_gas.c).
 
 > **Alcance real:** en esta maqueta **NO se instaló electroválvula**. Se simulan dos estados con **LED verde (apertura lógica)** y **LED rojo (cierre lógico)** a través de un relé. No demostrar control mecánico de gas ni seguridad industrial certificada.
 
@@ -8,7 +8,7 @@
 
 Este nodo representa el punto de vigilancia del tren de gas y sus quemadores. El firmware ESP-IDF del ESP32-C6 adquiere un índice relativo de la señal de gas (sensor definido en código como **MQ-6**), y expone recursos CoAP para indicar una condición de corte. Si detecta señal crítica o falla, su lógica busca la condición de «válvula cerrada», representada en la maqueta por el LED rojo.
 
-**Inconsistencia de BOM por resolver:** la lista de compras inicial indica **MQ-4**, mientras que el firmware y el README anterior dicen **MQ-6**. No asumir que se trata del mismo sensor: verificar fotografía/serigrafía del módulo físico y documentar adaptación/calibración.
+**Referencia confirmada por el equipo el 03/12:** **MQ-6** y válvula aún simulada por LEDs. La BOM inicial mencionaba MQ-4; ese antecedente no identifica el sensor instalado. MQ-6 corresponde a gas combustible, no a una medición de CO.
 
 ## 2. Mapa de pines y alimentación
 
@@ -52,12 +52,18 @@ No usar 3V3 para alimentar módulo relé 5V ni compartir directamente su aliment
 
 | Recurso | Método | Contenido | Propósito |
 |---|---|---|---|
-| `/env/air` | GET / Observe previsto | CBOR `{t,g,v,f}` | Índice de gas (0–100), válvula lógica y falla |
+| `/env/air` | GET | CBOR `{t,g,v,f,m,r,q}` | Índice de gas, corte lógico, falla y diagnóstico ADC |
 | `/act/cutoff` | PUT confirmable | entero CBOR `1` cerrar, `0` abrir | Solicitar estado; requiere validación de red real |
 
 `g` es índice derivado de tensión, **no CH₄ ppm ni %vol**. El código conserva lógica de rechazo de reapertura si continúa la condición de peligro; **no probado todavía** desde BeaglePlay.
 
 ## 5. Lógica y umbrales en firmware
+
+**Revisión `SCI_DIAG_ADC_R1`:** `m` es la muestra en mV después del divisor,
+`r` las cuentas ADC y `q` su calidad. No se usan cuentas crudas como si fueran mV.
+Con una muestra inválida `g` puede conservar el valor anterior. El arranque sigue
+cerrado y no se incorpora apertura automática ni selección de política USB/jack.
+Consultar [diagnóstico y mediciones](../../docs/DIAGNOSTICO_NODOS_Y_PANEL.md).
 
 ```c
 #define UMBRAL_GAS_ALERTA 28.0f
