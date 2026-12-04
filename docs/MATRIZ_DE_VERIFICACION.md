@@ -2,6 +2,10 @@
 
 **Versión documental:** 04/12/2026. **Corte:** reconciliación en `main` (extractor `local OR remota`, válvula N1 con rearme manual por web, aviso al pasillo por cierre con causa). La presente tabla incorpora ensayos **reportados** y no sustituye la firma del verificador independiente. Evidencias físicas: [integración 03/12](evidencias/INTEGRACION_NODOS_2026-12-03.md), [integración malla 04/12](evidencias/INTEGRACION_MALLA_3NODOS_2026-12-04.md), [monitor N1 04/12](evidencias/NODO1_MONITOR_SERIAL_2026-12-04.md).
 
+> **Cómo ejecutar y sustentar cada prueba:** ver
+> [PROTOCOLO_DE_PRUEBAS.md](PROTOCOLO_DE_PRUEBAS.md) — procedimiento paso a paso, evidencia a
+> capturar y guion de sustentación para el profesor.
+
 ## 1. Convenciones y responsabilidades
 
 - **OBS-P**: resultado observado/referido con soporte en conversación, registro serial o medición, **pendiente de repetición cruzada**.

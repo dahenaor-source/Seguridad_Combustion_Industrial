@@ -38,6 +38,7 @@ resultados anteriores no se transfieren automáticamente a un binario nuevo.
 | Descripción y arquitectura | Esta portada + [Arquitectura](docs/ARQUITECTURA.md) |
 | Análisis de requerimientos | [Requerimientos funcionales y no funcionales](docs/REQUERIMIENTOS.md) |
 | Matriz de pruebas unitarias y de integración | [Matriz de verificación](docs/MATRIZ_DE_VERIFICACION.md) — herramientas, implementador, verificador, evidencia y estado |
+| Protocolo de ejecución de pruebas | [Protocolo de pruebas](docs/PROTOCOLO_DE_PRUEBAS.md) — cómo ejecutar cada PV, evidencia a capturar y guion de sustentación |
 | Código del sistema | [Firmware ESP32-C6](firmware/) + [BeaglePlay](beagleplay/) (validación integral pendiente) |
 | Bring-up, factory reset y operación | [Manual de usuario](docs/MANUAL_USUARIO.md) — procedimientos previstos, por validar en BeaglePlay |
 | Roles y aportes del equipo | [Roles y aportes](docs/ROLES_Y_APORTES.md) — completar nombres y firmas reales |
