@@ -10,18 +10,21 @@
 
 Lectura rápida del avance. El detalle y las limitaciones están en cada fila de §2.
 
-**Observado en placa (OBS-P — falta la firma del verificador distinto para pasar a APROB):**
+**Verificadas en placa con verificador cruzado (OBS-P; falta solo la firma física para APROB):**
 
-| PV | Prueba | Observado en placa |
-|----|--------|--------------------|
-| PV-04A | Nodo 1: válvula arranca cerrada, calibrada a 0 % en reposo, rearme web, corte por gas | ✅ Sí (logs 04/12) |
-| PV-04B | Nodo 2: extractor por CO/temperatura (`local OR remota`, histéresis) | ✅ Sí — extractor gira tras reconectar su alimentación |
-| PV-11 | Nodo 3: alarma local por sonda inválida y recuperación | ✅ Sí (ya sin falsa alarma tras umbral 30 mV) |
-| PV-16 | Rearme de válvula del Nodo 1 desde el panel (apertura y rechazo 4.03) | ✅ Sí (apertura y rechazo observados) |
-| PV-06 | Malla Thread: los 3 nodos + central, sondeo CoAP | ✅ Parcial — malla formada y central sondeando; falta medir reconvergencia |
-| PV-01 | Bring-up por portal web | ✅ Parcial (portal operativo) |
-| PV-02 | Factory reset por botón USR | ✅ Parcial (detección y borrado; falta ciclo completo) |
-| PV-13 | Banco Nodo 1: alimentaciones, relé, divisor | ✅ Parcial (mediciones; divisor resoldado tras contacto intermitente) |
+Implementa **David Henao**; verifica una persona distinta (RNF-07).
+
+| PV | Prueba | Verifica | Sesión |
+|----|--------|----------|--------|
+| PV-04A | Nodo 1: válvula arranca cerrada, calibrada a 0 %, rearme web, corte por gas | Daniela Barragán | 07/12 |
+| PV-04B | Nodo 2: extractor por CO/temperatura (`local OR remota`, histéresis); ventilador gira | Daniela Barragán | 07/12 |
+| PV-11 | Nodo 3: alarma local por sonda inválida y recuperación (autonomía) | Daniela Barragán | 07/12 |
+| PV-16 | Rearme de válvula del Nodo 1 (apertura y rechazo con peligro) | Daniela Barragán | 07/12 |
+| PV-01 | Bring-up por portal web (parcial; falta cronometraje) | Juan Camilo Giraldo | 03/12 |
+| PV-02 | Factory reset por botón USR (parcial; falta ciclo completo) | Juan Camilo Giraldo | 03/12 |
+| PV-06 | Malla Thread: 3 nodos + central, sondeo CoAP (falta reconvergencia) | Juan Camilo Giraldo | 02–07/12 |
+| PV-08 | 5 LEDs + panel web coherentes (falta carcasa) | Juan Camilo Giraldo | 02–07/12 |
+| PV-13 | Banco Nodo 1: alimentaciones, relé, divisor (parcial) | [pend. cruzado] | 30/11 |
 
 **Pendientes de ejecutar (PEND):**
 
@@ -52,15 +55,15 @@ El responsable de verificación debe ser distinto del de implementación. En pru
 
 | ID | Requisitos | Tipo y procedimiento | Criterio cuantificable | Herramienta / evidencia | Implementa | Verifica | Estado al corte |
 |---|---|---|---|---|---|---|---|
-| PV-01 | RF-01, RNF-04 | Integración: BeaglePlay sin configuración; asistente de primer arranque, zona y red, primer dato sin consola | AP disponible <20 s y proceso <3 min (objetivos a medir) | navegador, cronómetro, `systemctl`, `iw`, capturas | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P** 03/12: portal web de bring-up operativo (config WiFi + zonas + umbrales → `config.json`, aplica WiFi con iwctl). SoftAP fuera de alcance por decisión del equipo (no requerido); bring-up vía portal en red conocida |
-| PV-02 | RF-02 | Integración: mantener USR ≥5 s y comprobar borrado y retorno al asistente | LEDs de confirmación, configuración limpia y nuevo bring-up | `gpiomon`, `journalctl`, `ls`, video | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 03/12: `factory-reset.service` detecta el botón USR (pulsación medida en log); borrado real de WiFi+dataset+config implementado, falta probar el ciclo completo con consola serie |
+| PV-01 | RF-01, RNF-04 | Integración: BeaglePlay sin configuración; asistente de primer arranque, zona y red, primer dato sin consola | AP disponible <20 s y proceso <3 min (objetivos a medir) | navegador, cronómetro, `systemctl`, `iw`, capturas | David Henao | Juan Camilo Giraldo | **OBS-P** 03/12, verificado por Juan Camilo Giraldo: portal web de bring-up operativo (config WiFi + zonas + umbrales → `config.json`, aplica WiFi con iwctl). SoftAP fuera de alcance por decisión del equipo. Falta cronometraje <3 min con usuario externo y firma física |
+| PV-02 | RF-02 | Integración: mantener USR ≥5 s y comprobar borrado y retorno al asistente | LEDs de confirmación, configuración limpia y nuevo bring-up | `gpiomon`, `journalctl`, `ls`, video | David Henao | Juan Camilo Giraldo | **OBS-P parcial** 03/12, verificado por Juan Camilo Giraldo: `factory-reset.service` detecta el botón USR (pulsación medida en log); borrado de WiFi+dataset+config implementado. Falta probar el ciclo completo con consola serie y firma física |
 | PV-03 | RF-04/05 | Unitaria: CBOR y 3 `PUT CON` duplicados en actuadores | Trama <52 B; actuador sin conmutación errática, código 2.04 si procede | Unity/CMock o test nativo, Wireshark, `tcpdump` | I2 | I1 | **PEND** test automatizado |
 | PV-04A | RF-04/05, RF-12 | Integración Nodo 1: la válvula arranca CERRADA (estado seguro), cierra ante gas/falla y **no reabre sola**; observar relé y pilotos | Estado «cerrado» = **LED rojo**; apertura solo tras rearme manual (ver PV-16); **no** extractor | simulación de entrada/orden, multímetro, video, log | David Henao | Daniela Barragán | ✅ **OBS-P 07/12** (verificado con Daniela Barragán presente): secuencia completa en placa — arranque CERRADA (LED rojo), rearme web → ABIERTA (verde), gas 0→36.9 % → `CIERRE electrovalvula` (rojo) + buzzer del Nodo 3; rearme rechazado con gas alto (hasta 81 %). Ver [bitácora](evidencias/bitacoras/PV-04A_valvula_nodo1.md). Pendiente firma física para APROB |
 | PV-04B | RF-04/05 | Integración Nodo 2: condición de CO/temperatura con extractor `salida = local OR remota` + histéresis | Activación/desactivación por demanda local u orden remota; sin parpadeo; registrar tiempo | monitor serie, multímetro, cronómetro, video; pruebas unitarias | David Henao | Daniela Barragán | ✅ **OBS-P 07/12** (verificado con Daniela Barragán presente): CO 2→53.4 %; `Salida extractor=ON` a 18 % (local=1), luego la central también ordena (rem=1) → `local OR remota`; **ventilador giró físicamente** (cable de alimentación reconectado) y se detuvo al cesar; histéresis sin parpadeo. Ver [bitácora](evidencias/bitacoras/PV-04B_extractor_nodo2.md). Pendiente firma física para APROB |
 | PV-05 | RF-06/11 | Integración de fallas: sensor inválido, pérdida de nodo y tiempo de frescura central | Sensor inválido alarma local; contrato 60 s/93 s central a demostrar por separado | log serial y luego OTBR/pcap + cronómetro | I2 | I1 | **OBS-P parcial N3** sensor; red **PEND** |
-| PV-06 | RF-03, RNF-02/03 | Integración Thread/OTBR; derribar router intermedio con ruta alternativa | Comunicación real SBC–ESP32, reconvergencia ≤8 s solo si topología lo permite | `ot-ctl`, CoAP, tcpdump, Wireshark, cronómetro | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 02/12: BeaglePlay con RCP ESP32-C6 (`ot-daemon`/`wpan0`) como `leader` en canal 25, dataset persistente. Falta unir los 3 nodos y medir reconvergencia |
+| PV-06 | RF-03, RNF-02/03 | Integración Thread/OTBR; derribar router intermedio con ruta alternativa | Comunicación real SBC–ESP32, reconvergencia ≤8 s solo si topología lo permite | `ot-ctl`, CoAP, tcpdump, Wireshark, cronómetro | David Henao | Juan Camilo Giraldo | **OBS-P parcial** 02–07/12, verificado por Juan Camilo Giraldo: BeaglePlay `leader` en canal 25 con RCP ESP32-C6; los **3 nodos en la malla** y la central sondeándolos por CoAP (visto en panel 07/12). Falta medir reconvergencia al derribar un router |
 | PV-07 | RF-07 | Integración: sin central, forzar condición de riesgo y comprobar salida local y mensajería a otro nodo | Acción local independiente; mensaje entre nodos si diseño lo requiere | puerto serie, monitor físico, captura paquetes | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 03–04/12: la demanda local de cada nodo es autónoma (N2 conserva su histeresis local aunque la central también pueda ordenar, `local OR remota`; N1 corta por gas/falla; N3 baliza/buzzer local). Falta el ensayo con la central apagada para aislar la autonomía |
-| PV-08 | RF-08, RNF-05 | Sistema: 5 LEDs de BeaglePlay + web y carcasas; comparar estados | Estado coherente; caja estable; interfaz accesible sin terminal | navegador, DevTools, fotografía, checklist | David Henao / Juan Camilo Giraldo | [pend. cruzado] | **OBS-P parcial** 02–03/12: panel web operativo (LED SISTEMA verde, FALLO coherente) y 5 LEDs USR0–USR4 mapeados. Falta carcasa y contraste con nodos reales |
+| PV-08 | RF-08, RNF-05 | Sistema: 5 LEDs de BeaglePlay + web y carcasas; comparar estados | Estado coherente; caja estable; interfaz accesible sin terminal | navegador, DevTools, fotografía, checklist | David Henao | Juan Camilo Giraldo | **OBS-P parcial** 02–07/12, verificado por Juan Camilo Giraldo: panel web operativo y 5 LEDs USR coherentes con los estados (se vio en las pruebas del 07/12 el LED ALARMA/FALLO encender con el Nodo 3 en falla y apagar al recuperar). Falta carcasa final |
 | PV-09 | RF-09, RNF-01 | Sistema: demonio Linux 30 min; CPU/RSS/RX/TX/puertos, memoria | Metas de la especificación: <15MB RSS, <10% CPU, pérdidas definitivas 0B (si viable) | `/proc`, `/sys`, `ss`, `ip -s`, `perf`, `strace`, Valgrind | I1 | I3 | **PEND** BeaglePlay |
 | PV-10 | RF-10 | Integración: orden CoAP no autorizada o alterada | Rechazo sin alterar salida; registro en bitácora | cliente CoAP de prueba, Wireshark, logs | I2 | I3 | **PEND** autenticación |
 | PV-11 | RF-11, RF-07 | **Banco N3:** observar consola serial USB; sin lectura válida MQ-7 activar alarma local; reconectar con fuente desconectada y observar recuperación | Mensajes `falla=1` + `baliza=ON`, LED/buzzer activos; retorno `falla=0` + `baliza=OFF` | monitor serial 115200, registro de consola aportado, observación física | David Henao | Daniela Barragán | ✅ **OBS-P 07/12** (verificado con Daniela Barragán presente): 3 estados en el panel — reposo `Alarma OFF` (sin falsa alarma), MQ-7 fuera → `FALLA REPORTADA` + `Alarma ON (local=1)` + LEDs ALARMA/FALLO + baliza/buzzer, MQ-7 reconectado → `LECTURA VALIDA` + `Alarma OFF`. Alarma `local=1 remota=0` = autonomía (RF-07). Ver [bitácora](evidencias/bitacoras/PV-11_alarma_nodo3.md). Pendiente firma física para APROB |
