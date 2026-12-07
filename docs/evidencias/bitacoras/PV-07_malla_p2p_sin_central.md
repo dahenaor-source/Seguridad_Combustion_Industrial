@@ -31,6 +31,20 @@
 - Log del Nodo 3: `Alerta de malla recibida: zona=2 tipo=2 origen=nodo2` y `BALIZA ACTIVADA (remota=0 local=0 malla=1)`, seguido de `Baliza apagada` tras el TTL.
 - Observación física: la baliza (buzzer + LED) del Nodo 3 encendió y se apagó sola.
 
+## Ampliación (3 nodos en la malla) — commit `b447c9a`
+Tras integrar también el Nodo 1 como emisor de gas, se verificó en placa:
+
+| Paso | Dato obtenido | OK |
+|---|---|---|
+| Arranque Nodo 1 con P2P | `Alerta P2P lista (nodo1): escuchando /alerta en ff03::1` + `/env/air  /act/cutoff  /alerta(P2P)` | ✅ |
+| Gas en Nodo 1 (sin central) | subió 0 → 24 → 37.6 → 45.5 %, cruzando el umbral de corte (35 %) | ✅ |
+| Nodo 1 anuncia por multicast | `Sent IPv6 HopOpts ... dst:[ff03::1]` (sec:yes) al cruzar el umbral; reenviado por 0x8000/0x1800 | ✅ |
+
+Con esto los tres nodos participan en la malla: el Nodo 1 (gas) y el Nodo 2 (CO/temp)
+emiten; el Nodo 3 (baliza) evacúa el pasillo ante cualquiera de las dos emergencias
+sin central. El Nodo 1, por diseño, no reacciona a alertas ajenas (su válvula solo la
+cierra su propio gas/falla).
+
 ## Observaciones
 - Con la central apagada, el campo `remota=0` confirma que la activación NO vino de la central: fue la malla (`malla=1`).
 - El anuncio multicast se propagó multi-salto (reenviado por 0x8000/0xb800/0x1800) y viajó cifrado (`sec:yes`) con la clave de red Thread, de modo que solo nodos de la misma malla pueden emitir o recibir alertas.
