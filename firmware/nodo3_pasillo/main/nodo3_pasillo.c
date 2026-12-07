@@ -67,6 +67,9 @@
 /* ----- Serializacion CBOR (componente espressif/cbor = TinyCBOR) ----- */
 #include "cbor.h"
 
+/* ----- Alerta de emergencia entre nodos por la malla (P2P, firmware/common) ----- */
+#include "mesh_alerta.h"
+
 /* Dataset local compartido con la central. Nunca versionar secret_dataset.h.
  * La plantilla .example no contiene una red ni una clave utilizables. */
 #if __has_include("secret_dataset.h")
@@ -175,10 +178,17 @@ static volatile bool  s_sensor_falla = false;
 static int            s_cuenta_implausible = 0;   /* lecturas malas seguidas */
 static volatile estado_alarma_t s_estado = ALARMA_OFF;
 
-/* La alarma puede venir de la central (remota) o de la deteccion local.
- * La baliza se enciende si CUALQUIERA de las dos esta activa. */
+/* La alarma puede venir de TRES fuentes independientes; la baliza se enciende
+ * si CUALQUIERA esta activa (OR de seguridad):
+ *   - remota: ordenada por la central (PUT /act/alarm).
+ *   - local:  CO alto o falla de sonda en este mismo pasillo.
+ *   - malla:  otro nodo anuncio una emergencia por la malla (P2P), p. ej. CO en
+ *             el Nodo 2 o gas en el Nodo 1. Permite coordinacion entre zonas
+ *             AUNQUE la central este apagada. Se evalua por frescura en
+ *             aplicar_logica_local(), via mesh_alerta_activa(). */
 static volatile bool s_alarma_remota = false;   /* ordenada por la central      */
 static volatile bool s_alarma_local  = false;   /* por CO alto en este pasillo  */
+static volatile bool s_alarma_malla  = false;   /* anuncio de otro nodo (P2P)   */
 
 static otCoapResource s_recurso_alarm;   /* /act/alarm */
 static otCoapResource s_recurso_env;     /* /env/air   */
@@ -205,15 +215,16 @@ static void actuadores_init(void)
     baliza_salida(false);   /* arranque: baliza apagada */
 }
 
-/* Recalcula el estado de la alarma a partir de las dos fuentes. */
+/* Recalcula el estado de la alarma a partir de las tres fuentes (OR). */
 static void actualizar_estado_alarma(void)
 {
-    estado_alarma_t nuevo = (s_alarma_remota || s_alarma_local) ? ALARMA_ON : ALARMA_OFF;
+    estado_alarma_t nuevo =
+        (s_alarma_remota || s_alarma_local || s_alarma_malla) ? ALARMA_ON : ALARMA_OFF;
     if (nuevo != s_estado) {
         s_estado = nuevo;
         if (nuevo == ALARMA_ON) {
-            ESP_LOGW(TAG, "BALIZA ACTIVADA (remota=%d local=%d)",
-                     s_alarma_remota, s_alarma_local);
+            ESP_LOGW(TAG, "BALIZA ACTIVADA (remota=%d local=%d malla=%d)",
+                     s_alarma_remota, s_alarma_local, s_alarma_malla);
         } else {
             ESP_LOGI(TAG, "Baliza apagada (sin condicion de alarma)");
             baliza_salida(false);
@@ -329,6 +340,11 @@ static void aplicar_logica_local(void)
     } else if (s_co_pct <= UMBRAL_CO_APAGADO) {
         s_alarma_local = false;   /* histeresis */
     }
+    /* Tercera fuente: alerta de otro nodo por la malla (P2P). Se enciende por
+     * frescura (un anuncio reciente) y expira sola cuando dejan de llegar
+     * anuncios (MESH_ALERTA_TTL_MS), sin necesidad de un "ya paso" explicito.
+     * Cualquier tipo de emergencia de zona evacua el pasillo (filtro 0). */
+    s_alarma_malla = mesh_alerta_activa(0);
     actualizar_estado_alarma();
 }
 
@@ -488,7 +504,12 @@ static void coap_init_recursos(void)
     s_recurso_alarm.mNext    = NULL;
     otCoapAddResource(ot, &s_recurso_alarm);
 
-    ESP_LOGI(TAG, "Recursos CoAP registrados: /env/air  /act/alarm");
+    /* Malla P2P: suscribe al multicast y escucha /alerta de los demas nodos.
+     * El Nodo 3 es RECEPTOR: evacua el pasillo ante una emergencia en otra zona
+     * aunque la central este apagada. */
+    mesh_alerta_init(3);
+
+    ESP_LOGI(TAG, "Recursos CoAP registrados: /env/air  /act/alarm  /alerta(P2P)");
 }
 
 /* ============================================================================

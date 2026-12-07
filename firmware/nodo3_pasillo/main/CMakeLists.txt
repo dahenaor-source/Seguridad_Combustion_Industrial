@@ -1,7 +1,12 @@
 # Componente principal del Nodo 3.
+# Incluye el modulo compartido de alerta P2P entre nodos (firmware/common).
 idf_component_register(
-    SRCS "nodo3_pasillo.c"
-    INCLUDE_DIRS "."
+    SRCS
+        "nodo3_pasillo.c"
+        "../../common/mesh_alerta.c"
+    INCLUDE_DIRS
+        "."
+        "../../common"
     REQUIRES
         driver
         esp_adc

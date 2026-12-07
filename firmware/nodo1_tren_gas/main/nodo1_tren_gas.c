@@ -79,6 +79,9 @@
 /* ----- Serializacion CBOR (componente espressif/cbor = TinyCBOR) ----- */
 #include "cbor.h"
 
+/* ----- Alerta de emergencia entre nodos por la malla (P2P, firmware/common) ----- */
+#include "mesh_alerta.h"
+
 /* Dataset local compartido con la central. Nunca versionar secret_dataset.h.
  * La plantilla .example no contiene una red ni una clave utilizables. */
 #if __has_include("secret_dataset.h")
@@ -548,7 +551,14 @@ static void coap_init_recursos(void)
     s_recurso_cutoff.mNext    = NULL;
     otCoapAddResource(ot, &s_recurso_cutoff);
 
-    ESP_LOGI(TAG, "Recursos CoAP registrados: /env/air  /act/cutoff");
+    /* Malla P2P: el Nodo 1 es EMISOR. Ante gas o falla de sonda anuncia la
+     * emergencia por multicast para que el pasillo (Nodo 3) evacue aunque la
+     * central este apagada. Por seguridad NO reacciona a alertas ajenas: la
+     * valvula es demasiado critica para cerrarla por un evento de otra zona;
+     * solo la cierra su propio gas/falla. */
+    mesh_alerta_init(1);
+
+    ESP_LOGI(TAG, "Recursos CoAP registrados: /env/air  /act/cutoff  /alerta(P2P)");
 }
 
 /* ============================================================================
@@ -558,6 +568,7 @@ static void tarea_sensor(void *arg)
 {
     (void)arg;
     TickType_t ultimo_latido = xTaskGetTickCount();
+    TickType_t ultima_alerta = 0;
     float gas_prev = -1000.0f;
 
     while (1) {
@@ -566,6 +577,22 @@ static void tarea_sensor(void *arg)
 
         /* Logica local de respaldo (por si no hay central). */
         aplicar_logica_local();
+
+        /* Malla P2P (emisor): mientras exista una emergencia local vigente
+         * (gas en umbral de corte o sonda en falla), anunciar por multicast
+         * cada MESH_ALERTA_REEMISION_MS para que el pasillo (Nodo 3) evacue sin
+         * central. El receptor la usa por frescura; al cesar la emergencia se
+         * deja de emitir y la fuente de malla expira sola. */
+        if (s_sensor_falla || s_gas_pct >= UMBRAL_GAS_CORTE) {
+            TickType_t ahora = xTaskGetTickCount();
+            if (ultima_alerta == 0 ||
+                (ahora - ultima_alerta) >= pdMS_TO_TICKS(MESH_ALERTA_REEMISION_MS)) {
+                mesh_alerta_emitir(1 /*zona tren de gas*/, MESH_ALERTA_GAS, 1 /*nodo origen*/);
+                ultima_alerta = ahora;
+            }
+        } else {
+            ultima_alerta = 0;
+        }
 
         /* Marca de cambio significativo o latido periodico.
          * NOTA: el servidor CoAP de OpenThread no reenvia Observe de forma

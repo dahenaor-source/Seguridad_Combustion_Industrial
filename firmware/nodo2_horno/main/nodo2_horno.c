@@ -75,6 +75,9 @@
 #include "cbor.h"
 #include "extractor_control.h"
 
+/* ----- Alerta de emergencia entre nodos por la malla (P2P, firmware/common) ----- */
+#include "mesh_alerta.h"
+
 /* NOTA: el sensor ambiental de este montaje es un BMP180 (GY-68), que mide
  * temperatura y presion (no humedad ni VOC). El driver se implementa abajo
  * directamente por I2C, sin componentes externos. */
@@ -627,7 +630,13 @@ static void coap_init_recursos(void)
     s_recurso_ext.mNext    = NULL;
     otCoapAddResource(ot, &s_recurso_ext);
 
-    ESP_LOGI(TAG, "Recursos CoAP registrados: /env/air  /act/extractor");
+    /* Malla P2P: el Nodo 2 es EMISOR. Ante CO/temperatura alta anuncia la
+     * emergencia por multicast para que otras zonas (p. ej. la baliza del
+     * Nodo 3) reaccionen aunque la central este apagada. Tambien escucha, por
+     * simetria, anuncios ajenos. */
+    mesh_alerta_init(2);
+
+    ESP_LOGI(TAG, "Recursos CoAP registrados: /env/air  /act/extractor  /alerta(P2P)");
 }
 
 /* ============================================================================
@@ -637,12 +646,34 @@ static void tarea_sensor(void *arg)
 {
     (void)arg;
     TickType_t ultimo_latido = xTaskGetTickCount();
+    TickType_t ultima_alerta = 0;
     float co_prev = -1000.0f;
 
     while (1) {
         s_co_pct = leer_co();
         bmp180_leer();
         aplicar_logica_local();
+
+        /* Malla P2P (emisor): mientras exista demanda LOCAL de extraccion
+         * (CO/temperatura altos o sonda en falla), anunciar la emergencia por
+         * multicast cada MESH_ALERTA_REEMISION_MS. El receptor (Nodo 3) la usa
+         * por frescura; por eso basta reemitir mientras dure el peligro y dejar
+         * de emitir cuando cese (la fuente de malla expira sola en el receptor).
+         * Tipo: sobretemperatura si la temperatura valida supero su umbral; en
+         * otro caso, CO. */
+        if (s_extractor_local) {
+            TickType_t ahora = xTaskGetTickCount();
+            if (ultima_alerta == 0 ||
+                (ahora - ultima_alerta) >= pdMS_TO_TICKS(MESH_ALERTA_REEMISION_MS)) {
+                mesh_alerta_tipo_t tipo =
+                    (s_bme_ok && s_temp_c >= UMBRAL_TEMP_ALERTA)
+                        ? MESH_ALERTA_TEMP : MESH_ALERTA_CO;
+                mesh_alerta_emitir(2 /*zona horno*/, tipo, 2 /*nodo origen*/);
+                ultima_alerta = ahora;
+            }
+        } else {
+            ultima_alerta = 0;   /* sin demanda local: reiniciar cadencia */
+        }
 
         bool cambio    = (co_prev < -999.0f) || (fabsf(s_co_pct - co_prev) >= 2.0f);
         bool es_latido = (xTaskGetTickCount() - ultimo_latido)
