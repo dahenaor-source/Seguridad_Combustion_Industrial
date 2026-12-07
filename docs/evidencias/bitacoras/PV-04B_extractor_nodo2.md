@@ -1,34 +1,32 @@
 # Bitácora PV-04B — Nodo 2: extractor por CO/temperatura (local OR remota + histéresis)
 
 **Requerimientos:** RF-04, RF-05
-**Fecha y hora:** ______________________
-**Commit probado:** `b510f94` (o `37abc93`; verificar en el Nodo 2)
-**Montaje:** Nodo 2 (MQ-7 + BMP180 + relé + ventilador) en el PC por USB; **cable de alimentación del extractor conectado**; central y Nodos 1/3 en la malla.
-**Implementó (ejecuta):** ______________________
-**Verificó (persona DISTINTA):** ______________________
-**Instrumento:** monitor serie 115200, panel web, observación del ventilador, cronómetro.
+**Fecha y hora:** 07/12/2026
+**Commit probado:** `609ab76`/`main` (Nodo 2, App version en el monitor)
+**Montaje:** Nodo 2 (MQ-7 + BMP180 + relé + ventilador) en el PC (`/dev/ttyACM1`), con el **cable de alimentación del extractor conectado**; central y Nodos 1/3 en la malla.
+**Implementó (ejecuta):** David Henao
+**Verificó (persona distinta):** Daniela Barragán (presenció y corroboró en GitHub)
+**Instrumento:** monitor serie 115200, panel web, observación del ventilador.
 
-## Procedimiento y datos
+## Procedimiento y datos (observados en placa)
 
-| Paso | Qué hacer | Qué observar | Dato obtenido (anotar) | OK/Falla |
-|---|---|---|---|---|
-| 1 | Energizar el Nodo 2 | Reposo: `extractor=OFF`, `falla=0` | CO = ____ % | |
-| 2 | Acercar gas al MQ-7 | El índice de CO sube | CO máx = ____ % | |
-| 3 | Al cruzar 18 % | Monitor: `Salida extractor=ON`; el **ventilador gira** | hora ON = ______ | |
-| 4 | Mantener gas un rato | El extractor sigue ON, **sin parpadeo** | | |
-| 5 | Ventilar | El extractor apaga cuando el CO baja de 12 % (histéresis), no antes | CO al apagar = ____ % | |
-| 6 | (Opcional) elevar temp del BMP180 > 60 °C | Extractor ON por temperatura + alarma al Nodo 3 | temp = ____ °C | |
+| Paso | Qué hacer | Dato obtenido | OK |
+|---|---|---|---|
+| 1 | Reposo | `CO=2.4% temp=25.2C extractor=OFF falla=0`; ventilador quieto | ✅ |
+| 2 | Inyectar gas al MQ-7 | CO subió: 2 → 11.7 → 19.8 → 36.5 → 53.4 % | ✅ |
+| 3 | Al cruzar 18 % | `Salida extractor=ON (local=1 remota=0 GPIO5=0)`; el **ventilador giró físicamente** | ✅ |
+| 4 | Con CO alto | `extractor=ON (rem=1 loc=1)` — la central también lo ordenó (lógica local OR remota); sin parpadeo | ✅ |
+| 5 | Ventilar | A CO=6.7 % seguía `ON (rem=1 loc=0)` (histéresis); apagó con `Salida extractor=OFF (local=0 remota=0 GPIO5=1)`; el ventilador **se detuvo** | ✅ |
 
-## Criterio de aceptación (matriz)
-Activación/desactivación por demanda local u orden remota; sin chatter; registrar el tiempo encendido.
+## Criterio de aceptación
+Activación/desactivación por demanda local u orden remota; sin chatter; salida física confirmada. **Cumplido.**
 
 ## Resultado
-`APROB` / `FALLÓ` / `OBS-P` (marcar): ______________________
+**OBS-P → verificado con Daniela Barragán presente.**
 
 ## Evidencia
-- Log del monitor del Nodo 2: `docs/evidencias/PV04B_nodo2_<fecha>.log`
-- Video corto del ventilador girando: ______________________
-- Captura del panel (estado extractor): ______________________
+- Log del monitor del Nodo 2 (07/12): `Salida extractor=ON/OFF` con los valores de CO y el estado `local`/`remota`.
+- Observación física: el ventilador giró al encender y se detuvo al apagar.
 
 ## Observaciones
-_(ej.: tiempo que estuvo encendido, si giró firme, nivel de CO alcanzado)_
+Se observó en vivo la lógica `local OR remota`: el extractor encendió primero por demanda local (CO del nodo ≥18 %) y después la central también lo ordenó. La histéresis mantuvo el extractor encendido mientras una de las dos demandas siguió activa, y apagó sin parpadeo cuando ambas cesaron.

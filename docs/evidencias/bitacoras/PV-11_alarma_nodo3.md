@@ -1,33 +1,32 @@
 # Bitácora PV-11 — Nodo 3: alarma local por sonda inválida y recuperación
 
-**Requerimientos:** RF-06, RF-11
-**Fecha y hora:** ______________________
+**Requerimientos:** RF-06, RF-11, RF-07 (autonomía)
+**Fecha y hora:** 07/12/2026
 **Commit probado:** `37abc93` o posterior (Nodo 3 con umbral 30 mV + antirrebote)
-**Montaje:** Nodo 3 (MQ-7 + baliza + buzzer) alimentado por fuente de 5 V (sin PC); en la malla. Para ver el log, conectar temporalmente al PC por USB.
-**Implementó (ejecuta):** ______________________
-**Verificó (persona DISTINTA):** ______________________
-**Instrumento:** monitor serie 115200 (si se conecta al PC) o panel web, observación de LED/buzzer.
+**Montaje:** Nodo 3 (MQ-7 + baliza + buzzer) alimentado por fuente de 5 V (sin PC); en la malla (RLOC 0x1800). Observación por panel web + físico.
+**Implementó (ejecuta):** David Henao
+**Verificó (persona distinta):** Daniela Barragán (presenció y corroboró en GitHub)
+**Instrumento:** panel web (http://192.168.0.152:8080/), observación de baliza/buzzer.
 
-> **Seguridad:** desconectar/reconectar el MQ-7 **solo con el nodo apagado**.
+> Seguridad: el MQ-7 se desconectó/reconectó con el Nodo 3 apagado.
 
-## Procedimiento y datos
+## Procedimiento y datos (observados en el panel, 3 capturas)
 
-| Paso | Qué hacer | Qué observar | Dato obtenido (anotar) | OK/Falla |
-|---|---|---|---|---|
-| 1 | Energizar el Nodo 3 en reposo | `baliza=OFF (rem=0 loc=0) falla=0`; **sin falsa alarma** (umbral 30 mV) | CO = ____ %, ADC = ____ mV | |
-| 2 | Apagar el nodo, **desconectar el MQ-7**, energizar | Tras 3 lecturas malas: `MQ-7 implausible ... falla=1`; `baliza=ON`; LED + buzzer activos | | |
-| 3 | Apagar, **reconectar el MQ-7**, energizar | Al recuperar lectura válida: `falla=0`; `baliza=OFF` (si no hay alarma remota) | | |
+| Paso | Qué hacer | Dato obtenido (panel) | OK |
+|---|---|---|---|
+| 1 | Reposo | Nodo 3 `LECTURA VALIDA`, `Indice CO: 1/100`, `Alarma: OFF (local=0, remota=0)`; sin falsa alarma | ✅ |
+| 2 | Apagar, desconectar MQ-7, energizar | Nodo 3 `FALLA REPORTADA`, `ADC=0 mV; tension inferior al minimo`, `Alarma: ON (demanda local=1)`; LEDs ALARMA + FALLO; baliza + buzzer activos | ✅ |
+| 3 | Apagar, reconectar MQ-7, energizar | Nodo 3 `LECTURA VALIDA`, `Alarma: OFF (local=0, remota=0)`; LEDs vuelven a normal (solo SISTEMA) | ✅ |
 
-## Criterio de aceptación (matriz)
-`falla=1` + `baliza=ON` sin señal válida; retorno `falla=0` + `baliza=OFF` al recuperar la señal.
+## Criterio de aceptación
+`falla=1` + `Alarma ON` sin señal válida; retorno `falla=0` + `Alarma OFF` al recuperar. **Cumplido.**
 
 ## Resultado
-`APROB` / `FALLÓ` / `OBS-P` (marcar): ______________________
+**OBS-P → verificado con Daniela Barragán presente.**
 
 ## Evidencia
-- Log del monitor del Nodo 3 (si se conectó al PC): `docs/evidencias/PV11_nodo3_<fecha>.log`
-- Video del LED/buzzer activándose y apagándose: ______________________
-- Captura del panel (Nodo 3 en FALLO y luego normal): ______________________
+- 3 capturas del panel web (reposo / falla / recuperación), 07/12.
+- Observación física de baliza + buzzer.
 
 ## Observaciones
-_(ej.: el Nodo 3 ya no da falsa alarma en reposo tras el ajuste de umbral)_
+La alarma fue `local=1, remota=0`: el Nodo 3 alarmó **por sí mismo** sin orden de la central, evidencia directa de autonomía (RF-07). Tras el ajuste del umbral de plausibilidad a 30 mV con antirrebote, el nodo ya no genera falsa alarma en reposo (índice CO 1 %, ADC ~36 mV, muestra válida).
