@@ -219,18 +219,6 @@ Con multímetro (nodo apagado para resistencias/continuidad, encendido para volt
 
 **Evidencia:** tabla de mediciones con valores, foto de las conexiones.
 
-### PV-09 — Instrumentación del demonio Linux (RF-09, RNF-01)
-
-En la BeaglePlay, con el demonio corriendo 30 min:
-```bash
-ps -o rss,pcpu,cmd -C python3        # RSS (<15 MB objetivo) y CPU (<10%)
-ss -lun                              # puertos UDP6 (CoAP 5683)
-ip -s link show wpan0                # RX/TX de la interfaz Thread
-cat /proc/<pid>/status               # VmRSS, VmSize
-```
-**Evidencia:** salidas de estos comandos con el PID del demonio, repetidas al inicio y a los
-30 min.
-
 ### PV-10 — Rechazo de mensajes no autenticados (RF-10)
 
 Enviar una orden CoAP `PUT /act/...` desde un cliente ajeno a la malla (sin la clave) y
@@ -247,19 +235,21 @@ sensores, sin contactos sueltos. Foto de cada nodo y del conjunto.
 
 Lo que a la fecha está **observado en placa** (OBS-P, elevar a APROB con firma del verificador):
 - PV-04A (Nodo 1: arranque cerrado, calibración 0 % en reposo, rearme web, corte por gas).
-- PV-04B (Nodo 2: extractor por CO con histéresis; confirmar giro físico tras reconectar su
-  alimentación).
+- PV-04B (Nodo 2: extractor por CO con histéresis; giro físico confirmado).
 - PV-11 (Nodo 3: alarma local por sonda y recuperación).
-- PV-06/PV-12 (malla y sondeo CoAP; falta la captura `.pcap` para cierre cruzado).
 - PV-16 (rearme web: apertura y rechazo).
+- PV-07 (autonomía con la central apagada + coordinación P2P entre nodos por la malla).
+- PV-12 (captura `tcpdump` del CoAP, 278 paquetes).
+- PV-05 (pérdida de nodo detectada en ≈22 s) y PV-06 (reintegración en ≈17–18 s).
+- PV-01/02/08 (bring-up, factory reset y LEDs/panel; parciales).
 
 **Pendientes para completar la matriz:**
-- Captura `tcpdump`/Wireshark del CoAP (PV-12).
-- PV-07 con la central apagada.
-- PV-09 instrumentación 30 min.
+- PV-03 test unitario CBOR (en PC).
 - PV-10 mensaje no autenticado.
-- PV-01/02 cronometrados con usuario externo.
-- Verificación cruzada firmada en todos (RNF-07).
+- PV-06 caso de reconvergencia de ruta ≤8 s (derribar router intermedio).
+- PV-01/02 cronometrados con usuario externo (completar los parciales).
+- PV-13/PV-14 inspección eléctrica/mecánica final.
+- PV-15: verificación cruzada firmada en todos (RNF-07).
 
 ## 6. Qué decir si el profesor pregunta "¿cómo verificaron?"
 

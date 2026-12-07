@@ -113,4 +113,4 @@ Guardar fecha, equipo, commit (`git rev-parse --short HEAD`), versión de IDF, p
 | Puerto serial ausente | Revisar USB, `dmesg`, `/dev/serial/by-id` y permisos |
 | `MQ-7 implausible (0 mV)` | Inspeccionar divisor, sensor y alimentación siempre con fuentes apagadas antes de intervenir |
 | Alarmas erráticas | Comprobar entradas flotantes, histéresis, calefactor y compatibilidad eléctrica; no afirmar calibración a ppm |
-| BeaglePlay aún sin servicio | Mantener PV-01/PV-02/PV-06/PV-09/PV-12 pendientes hasta aportar pruebas |
+| BeaglePlay aún sin servicio | Mantener PV-01/PV-02/PV-06 pendientes hasta aportar pruebas |

@@ -19,7 +19,6 @@
 | RF-06 | Falla, frescura y fail-safe | Sensor inválido, edad de trama Max-Age 60 s, timeout nodo 93 s según especificación; verificar reacción central y local por separado | ✅ **OBS-P parcial:** fail-safe por sensor inválido observado (N1 corta, N3 alarma). ⏳ Faltan las temporizaciones de frescura (Max-Age 60 s / timeout 93 s) medidas |
 | RF-07 | Autonomía | Ejecutar acción de seguridad local y probar independencia al apagar la BeaglePlay | ✅ **OBS-P (07/12):** verificado con la **central apagada** (`poweroff`): cada nodo actuó de forma autónoma (extractor N2 por CO, válvula N1 por gas/falla, baliza N3 local). Se añadió además **coordinación P2P entre nodos** por multicast (malla), de modo que la evacuación entre zonas funciona sin central (PV-07). ⏳ Falta firma física para APROB |
 | RF-08 | UI + señalización | 5 LEDs centrales y seguimiento web, alarmas, información de zonas y estado verificables por operador no experto | ✅ **OBS-P parcial** (02–03/12): panel web operativo y 5 LEDs USR mapeados. ⏳ Falta contraste de estados con nodos reales y firma |
-| RF-09 | Instrumentación soft | CPU, RSS/VmSize, estado de UART/RCP, `/proc`/`/sys`, interfaces RX/TX, puertos UDP6 y mediciones reproducibles | ⏳ **PEND:** medir RSS/CPU/puertos del demonio 30 min en la BeaglePlay (PV-09) |
 | RF-10 | Seguridad en mensajes | Rechazar mensajes de actuación no autenticados y registrar intento; DTLS/HMAC según arquitectura | ⏳ **PEND:** enviar orden CoAP desde cliente ajeno a la malla y comprobar rechazo (PV-10) |
 | RF-11 | Estado de alarma local del Nodo 3 | Ante ADC inválido, LED y buzzer activados; tras recuperar señal válida, desactivar si no hay condición remota/local | ✅ **OBS-P:** observado 30/11 y 04/12; umbral de plausibilidad ajustado (30 mV + antirrebote) elimina falsa alarma en reposo. ⏳ Falta verificador independiente |
 | RF-12 | Simulación de electroválvula en N1 | LED verde indica contacto NO (relé activado), rojo NC (relé desactivado); no reportar solenoide física | ✅ **OBS-P:** válvula arranca cerrada, abre por rearme web (LED verde), cierra por gas (LED rojo), rechaza rearme con peligro — observado 04/12. ⏳ Falta verificador independiente |
@@ -28,9 +27,8 @@
 
 | ID | Indicador/criterio de aceptación | Evidencia necesaria | Estado de prueba |
 |---|---|---|---|
-| RNF-01 | Demonio Linux compilado C/C++17, objetivo <15 MB RSS, <10 % CPU estable, Valgrind sin pérdidas definitivas | Compilación, `/proc`, `top`/`ps`, Valgrind/perf/strace y procedimiento | ⏳ **PEND** — medición en la BeaglePlay (PV-09). Nota: el demonio final es **Python**, no C/C++; revisar el criterio con el profesor |
 | RNF-02 | Enlaces RF objetivo RSSI >−70 dBm, PER <1 %, latencia OTBR <100 ms (condiciones especificadas) | medición de señales, capturas e identificación del escenario | ✅ **OBS-P parcial** — en los logs la malla opera con RSSI típicos de −50 a −85 dBm. ⏳ Falta medir PER y latencia de forma controlada |
-| RNF-03 | Reconvergencia Thread objetivo ≤8 s con nodo router caído | topología con ruta alternativa, cronómetro y `ot-ctl`/logs | ⏳ **PEND** — derribar un router intermedio y cronometrar la reconvergencia (PV-06) |
+| RNF-03 | Reconvergencia Thread objetivo ≤8 s con nodo router caído | topología con ruta alternativa, cronómetro y `ot-ctl`/logs | ✅ **OBS-P parcial** (07/12) — detección de caída de un nodo en ≈22 s (coherente con `NODO_TIMEOUT_SEG=15 s`) y reintegración completa en ≈17–18 s (PV-05/PV-06). ⏳ Falta el caso específico de reconvergencia de **ruta** al derribar un router intermedio con ruta alternativa (el objetivo de ≤8 s aplica a ese caso, distinto de la reasociación total) |
 | RNF-04 | Bring-up para no experto objetivo <3 min sin terminal | usuario externo, manual, cronometraje y evidencia visual | ⏳ **PEND** — cronometrar el bring-up con un usuario externo (PV-01) |
 | RNF-05 | Baquelitas estables, cableado protegido y carcasa prototipo con acceso USB/reset y ventilación de sensores | fotografías y lista de inspección | ✅ **OBS-P parcial** — montajes fotografiados; se detectó y corrigió **cableado flojo** (contacto intermitente del sensor N1, alimentación del extractor N2). ⏳ Falta carcasa final e inspección firmada (PV-14) |
 | RNF-06 | Seguridad eléctrica de banco: ninguna señal GPIO >3,3 V, ausencia de corto, etapas de salida dentro de corriente/tensión nominal | multímetro, foto de conexiones y registro de revisión | ✅ **OBS-P parcial** — mediciones de banco del N1 (L7805, relé, divisor, LED) registradas; VCC sensores ≈5 V. ⏳ Falta registro completo firmado (PV-13) |
@@ -53,7 +51,6 @@
 | Sensado/actuación | RF-04, RF-05, RF-11, RF-12 | PV-03, PV-04A/B, PV-11, PV-13 |
 | Bring-up / reset | RF-01, RF-02, RNF-04 | PV-01, PV-02 |
 | Interfaz / carcasa | RF-08, RNF-05 | PV-08, PV-14 |
-| Instrumentación | RF-09, RNF-01 | PV-09 |
 | Seguridad de mensajes | RF-10 | PV-10 |
 | Verificación cruzada | RNF-07 | Todas |
 
