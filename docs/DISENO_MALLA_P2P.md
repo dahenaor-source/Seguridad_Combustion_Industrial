@@ -58,11 +58,21 @@ un "ya pasó" que podría perderse.
 | Nodo | Emite alerta cuando… | Reacciona a alerta ajena |
 |---|---|---|
 | Nodo 2 (horno / CO + temp) | hay demanda local de extracción (CO ≥ 18 %, temp ≥ 60 °C, o falla de sonda) | — (ya protege su zona con el extractor) |
-| Nodo 3 (pasillo / baliza) | — (pendiente, framework listo) | **Sí**: enciende la baliza ante cualquier emergencia de otra zona |
-| Nodo 1 (gas / válvula) | — (pendiente) | — (pendiente) |
+| Nodo 3 (pasillo / baliza) | — | **Sí**: enciende la baliza ante cualquier emergencia de otra zona |
+| Nodo 1 (gas / válvula) | hay gas en umbral de corte (≥ 35 %) o falla de sonda | **No** (por diseño): la válvula es demasiado crítica para cerrarla por un evento de otra zona; solo la cierra su propio gas/falla |
 
 El caso objetivo **Nodo 2 (CO) → Nodo 3 (baliza), sin central** queda cubierto:
-el Nodo 2 emite y el Nodo 3 enciende la baliza por la fuente `malla`.
+el Nodo 2 emite y el Nodo 3 enciende la baliza por la fuente `malla`. Además el
+**Nodo 1 anuncia gas**, de modo que el pasillo (Nodo 3) también evacúa ante una
+fuga de gas sin central.
+
+### Por qué el Nodo 1 emite pero no reacciona
+La válvula de gas es un actuador de corte de combustible: cerrarla ante un evento
+de **otra** zona (p. ej. CO en el horno) podría dejar sin suministro una zona que
+no lo requiere, e introducir un riesgo operativo. Por eso el Nodo 1 **solo
+informa** su propia emergencia a la malla; su válvula únicamente la cierra su
+lógica local (gas/falla) o una orden explícita de la central. Es una asimetría
+deliberada: evacuar (baliza) es seguro de propagar; cortar gas no lo es.
 
 ## Prueba de aceptación (sin central)
 1. Apagar la BeaglePlay (`poweroff`). Verificar que ya no coordina.
