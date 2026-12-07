@@ -134,10 +134,11 @@ static const char *TAG = "nodo3_pasillo";
 #define VENTANA_FILTRO          8
 
 /* --- Plausibilidad del ADC (igual que N1/N2) ---
- * Linea base del MQ-7 en aire limpio (~37-43 mV medidos en banco). Un sensor
- * REALMENTE desconectado da ~0 mV; 30 mV distingue bien ambos casos sin marcar
- * falsa falla por la baja tension de reposo. Un pico aislado NO marca falla:
- * se exigen FALLA_LECTURAS_MIN lecturas malas seguidas (antirrebote). */
+ * Linea base del MQ-7 en aire limpio (~37-43 mV medidos en banco). Con el
+ * pull-down interno activo en el pin (ver adc_init), un sensor REALMENTE
+ * desconectado cae a ~0 mV; 30 mV distingue bien ambos casos sin marcar falsa
+ * falla por la baja tension de reposo. Un pico aislado NO marca falla: se
+ * exigen FALLA_LECTURAS_MIN lecturas malas seguidas (antirrebote). */
 #define MV_MIN_VALIDO           30
 #define MV_MAX_VALIDO           3150
 #define FALLA_LECTURAS_MIN      3
@@ -225,6 +226,15 @@ static void actualizar_estado_alarma(void)
  * ========================================================================== */
 static void adc_init(void)
 {
+    /* Pull-down interno en el pin del ADC (GPIO3 = AO del MQ-7).
+     * Con la sonda conectada, su etapa de salida domina y el pull-down (~45 kOhm)
+     * no afecta la lectura. Pero si el MQ-7 se DESCONECTA o el cable AO se suelta,
+     * el pin dejaria de estar flotante: el pull-down lo lleva a ~0 mV de forma
+     * fiable, por debajo de MV_MIN_VALIDO (30 mV). Asi "sensor ausente" se detecta
+     * igual que en el Nodo 1 y dispara la alarma local por precaucion (fail-safe).
+     * Debe configurarse ANTES de inicializar el ADC sobre este pin. */
+    gpio_set_pull_mode(MQ7_ADC_GPIO, GPIO_PULLDOWN_ONLY);
+
     adc_oneshot_unit_init_cfg_t unit_cfg = { .unit_id = ADC_UNIT_1 };
     ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit_cfg, &s_adc_handle));
 
