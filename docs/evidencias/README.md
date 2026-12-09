@@ -1,4 +1,4 @@
-# Índice de evidencias visuales — TunnelSafe Mesh
+# Índice de evidencias visuales — NexoGas
 
 **Fecha de las nueve fotografías y el video:** 30/11/2026, según los archivos aportados por el equipo. **Clasificación:** inspección visual y contraste con los README de los tres nodos.
 

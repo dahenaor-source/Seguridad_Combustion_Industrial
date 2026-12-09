@@ -1,4 +1,4 @@
-# Manual de usuario y procedimientos — TunnelSafe Mesh
+# Manual de usuario y procedimientos — NexoGas
 
 **Versión documental 03/12/2026.** **Estado:** la central (BeaglePlay) tiene el **portal web de
 configuración (RF-01)** y el **factory reset por botón USR (RF-02)** implementados y observados

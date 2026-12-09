@@ -1,4 +1,4 @@
-# Reporte de roles, actividades y aportes — TunnelSafe Mesh
+# Reporte de roles, actividades y aportes — NexoGas
 
 **Fecha de corte:** 30/11/2026. **Objetivo:** evidencia individual y verificación cruzada pedida por el curso. No inventar nombres, horas ni commits. Sustituir I1/I2/I3 por los nombres del equipo y los commits realmente atribuibles, antes de entregar.
 
