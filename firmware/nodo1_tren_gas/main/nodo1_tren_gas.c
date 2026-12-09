@@ -197,10 +197,15 @@ static volatile estado_valvula_t s_estado = VALVULA_CERRADA;
 static int                       s_cuenta_implausible = 0;
 #define FALLA_LECTURAS_MIN       3
 #define MV_MAX_VALIDO            3250   /* tope de plausibilidad (tolera picos)  */
-/* Linea base del MQ-6 en aire limpio medida en banco (~37-50 mV). Un sensor
- * REALMENTE desconectado da ~0 mV, por lo que 30 mV distingue bien ambos casos
- * sin marcar falsa falla por la baja tension de reposo del sensor. */
-#define MV_MIN_VALIDO            30
+/* Umbral de plausibilidad (sensor presente vs. desconectado). ESPECIFICO DEL
+ * NODO 1: tras cambiar el ESP32-C6, el MQ-6 de este montaje estabiliza su linea
+ * base en aire limpio en ~15-18 mV (medido en placa 07/12), por debajo del 30 mV
+ * original, que marcaba falsa falla de sonda en reposo. Se baja a 8 mV: queda
+ * por debajo de la base real (15-18) con margen de ruido, y por encima de los
+ * ~0 mV de un sensor REALMENTE desconectado, de modo que sigue distinguiendo
+ * ambos casos. Los Nodos 2 y 3 conservan su umbral de 30 mV (sus MQ-7 tienen
+ * base distinta). */
+#define MV_MIN_VALIDO            8
 /* CALIBRACION del MQ-6 de este montaje (offset + ganancia).
  *  - MV_BASE_AIRE: tension en aire limpio tras el divisor (~750 mV). Se resta
  *    para que el reposo marque 0 % (antes daba ~25 % con la escala cruda).
