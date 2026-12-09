@@ -39,6 +39,7 @@
 #include "nvs_flash.h"
 
 #include "driver/gpio.h"
+#include "driver/ledc.h"   /* PWM para el buzzer PASIVO (genera el tono) */
 #include "driver/uart.h"
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
 #include "driver/uart_vfs.h"
@@ -119,11 +120,22 @@ static const char *TAG = "nodo3_pasillo";
 /* --- Pines --- */
 #define MQ7_ADC_GPIO            3          /* GPIO3 = ADC1_CH3 (AO del MQ-7)      */
 #define MQ7_ADC_CHANNEL         ADC_CHANNEL_3
-#define BUZZER_GPIO             10         /* GPIO10 -> buzzer activo (HIGH = ON) */
+#define BUZZER_GPIO             10         /* GPIO10 -> buzzer PASIVO (via PWM/LEDC) */
 #define BALIZA_LED_GPIO         11         /* GPIO11 -> LED baliza  (HIGH = ON)   */
 
-#define ACT_ON                  1          /* nivel para activar (HIGH)           */
-#define ACT_OFF                 0          /* nivel para desactivar (LOW)         */
+#define ACT_ON                  1          /* nivel para activar el LED (HIGH)    */
+#define ACT_OFF                 0          /* nivel para desactivar el LED (LOW)  */
+
+/* --- Buzzer PASIVO (AC1205G): requiere senal oscilante, no HIGH fijo. Se
+ * genera un tono con el periferico LEDC (PWM). "Encender" = arrancar el PWM a
+ * ~50 % de duty en la frecuencia de resonancia; "apagar" = duty 0 (silencio). */
+#define BUZZER_LEDC_TIMER       LEDC_TIMER_0
+#define BUZZER_LEDC_CHANNEL     LEDC_CHANNEL_0
+#define BUZZER_LEDC_MODE        LEDC_LOW_SPEED_MODE
+#define BUZZER_FREQ_HZ          2700       /* resonancia tipica de estos buzzers  */
+#define BUZZER_DUTY_RES         LEDC_TIMER_10_BIT   /* 0..1023                     */
+#define BUZZER_DUTY_ON          512        /* ~50 % de 1023 = onda cuadrada audible */
+#define BUZZER_DUTY_OFF         0          /* silencio                            */
 
 /* --- Umbrales de CO en el pasillo (zona respirable).
  *  co_pct: indice normalizado 0..100. Se calibra en campo.                      --- */
@@ -198,21 +210,47 @@ static otCoapResource s_recurso_env;     /* /env/air   */
  * ========================================================================== */
 static void baliza_salida(bool encendida)
 {
-    gpio_set_level(BUZZER_GPIO,     encendida ? ACT_ON : ACT_OFF);
+    /* LED: encendido/apagado simple por GPIO. */
     gpio_set_level(BALIZA_LED_GPIO, encendida ? ACT_ON : ACT_OFF);
+    /* Buzzer PASIVO: se alimenta con el tono PWM (duty) o se silencia (duty 0). */
+    ledc_set_duty(BUZZER_LEDC_MODE, BUZZER_LEDC_CHANNEL,
+                  encendida ? BUZZER_DUTY_ON : BUZZER_DUTY_OFF);
+    ledc_update_duty(BUZZER_LEDC_MODE, BUZZER_LEDC_CHANNEL);
 }
 
 static void actuadores_init(void)
 {
+    /* LED de la baliza como salida digital. */
     gpio_config_t io = {
-        .pin_bit_mask = (1ULL << BUZZER_GPIO) | (1ULL << BALIZA_LED_GPIO),
+        .pin_bit_mask = (1ULL << BALIZA_LED_GPIO),
         .mode         = GPIO_MODE_OUTPUT,
         .pull_up_en   = GPIO_PULLUP_DISABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type    = GPIO_INTR_DISABLE,
     };
     ESP_ERROR_CHECK(gpio_config(&io));
-    baliza_salida(false);   /* arranque: baliza apagada */
+
+    /* Buzzer PASIVO: temporizador + canal LEDC para generar el tono. */
+    ledc_timer_config_t t = {
+        .speed_mode      = BUZZER_LEDC_MODE,
+        .timer_num       = BUZZER_LEDC_TIMER,
+        .duty_resolution = BUZZER_DUTY_RES,
+        .freq_hz         = BUZZER_FREQ_HZ,
+        .clk_cfg         = LEDC_AUTO_CLK,
+    };
+    ESP_ERROR_CHECK(ledc_timer_config(&t));
+    ledc_channel_config_t c = {
+        .speed_mode = BUZZER_LEDC_MODE,
+        .channel    = BUZZER_LEDC_CHANNEL,
+        .timer_sel  = BUZZER_LEDC_TIMER,
+        .intr_type  = LEDC_INTR_DISABLE,
+        .gpio_num   = BUZZER_GPIO,
+        .duty       = BUZZER_DUTY_OFF,   /* arranca en silencio */
+        .hpoint     = 0,
+    };
+    ESP_ERROR_CHECK(ledc_channel_config(&c));
+
+    baliza_salida(false);   /* arranque: baliza apagada (LED off + buzzer en silencio) */
 }
 
 /* Recalcula el estado de la alarma a partir de las tres fuentes (OR). */
