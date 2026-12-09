@@ -36,7 +36,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 import central
 import config
 
-app = FastAPI(title="Central SCI — Seguridad de Combustion Industrial")
+app = FastAPI(title="NexoGas — Seguridad de Combustion Industrial")
 log = logging.getLogger("central.web")
 REVISION_PANEL = "diagnostico-nodos-r2-thread"
 ZONA_HORARIA = os.environ.get("SCI_TIMEZONE", "America/Bogota")
@@ -142,8 +142,8 @@ def _form_html(cfg: dict, mensaje: str = "") -> str:
               else "Reconfigurar central")
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Configurar — Central SCI</title><style>{_CSS}</style></head><body>
- <h1>Central SCI — {titulo}</h1>
+<title>Configurar — NexoGas</title><style>{_CSS}</style></head><body>
+ <h1>NexoGas — {titulo}</h1>
  {aviso}
  <form method="post" action="/configurar">
   <fieldset><legend>Red WiFi (para el cambio de sitio)</legend>
@@ -264,11 +264,20 @@ def _salida_texto(tipo: int | None, d: dict) -> str:
     estado = d.get(clave)
     if estado not in (0, 1):
         return "Sin dato de salida"
-    texto = f"{titulo}: {'ON' if estado else 'OFF'} (estado del firmware)"
+    texto = f"{titulo}: {'ON' if estado else 'OFF'}"
     if "l" in d and "R" in d:
-        texto += f"; demanda local={d['l']}, remota={d['R']}"
+        local, remota = d["l"], d["R"]
+        if local and remota:
+            origen = "lo piden el propio nodo y la central"
+        elif local:
+            origen = "lo pide el propio nodo (detección en su zona)"
+        elif remota:
+            origen = "lo ordena la central"
+        else:
+            origen = "sin demanda activa"
+        texto += f" — {origen}"
     elif tipo == 3 and d.get("f") and estado:
-        texto += "; la falla local del sensor puede mantener la alarma"
+        texto += " — la falla del sensor mantiene la alarma por precaución"
     return texto
 
 
@@ -296,23 +305,19 @@ def _fila_nodo(ip: str, n: dict, edad_panel: float | None) -> str:
     diagnostico = []
     if "m" in d:
         diagnostico.append(f"ADC={d['m']} mV" if d["m"] >= 0 else "ADC: sin mV validos")
-    if "r" in d:
-        diagnostico.append(f"cuentas={d['r']}")
     if q is not None:
         diagnostico.append(_CALIDAD_ADC.get(q, f"calidad desconocida ({q})"))
     if not diagnostico:
-        diagnostico.append("Firmware sin diagnostico electrico m/r/q")
+        diagnostico.append("Firmware sin diagnostico electrico")
     edad = n.get("edad_s")
     if edad is not None:
         edad += edad_panel or 0
         diagnostico.append(f"ultima respuesta hace {edad:.1f} s")
-    datos = ", ".join(f"{k}={v}" for k, v in d.items()) or "—"
     return (
-        f"<tr><td>{escape(nombre)}</td><td><small>{escape(ip)}</small></td>"
+        f"<tr><td>{escape(nombre)}</td>"
         f"<td class='{'bad' if caido else 'ok'}'>{enlace}</td>"
         f"<td class='{'bad' if caido or muestra_invalida else 'ok'}'>{sensor}</td>"
-        f"<td>{escape(lectura)}<br><small>{escape('; '.join(diagnostico))}</small>"
-        f"<details><summary>Telemetria</summary>{escape(datos)}</details></td>"
+        f"<td>{escape(lectura)}<br><small>{escape('; '.join(diagnostico))}</small></td>"
         f"<td>{escape(_salida_texto(tipo, d))}"
         f"{' — dato anterior' if caido else ''}</td></tr>"
     )
@@ -384,7 +389,7 @@ def _panel_html(cfg: dict) -> str:
     edad_texto = "sin primera actualizacion" if edad is None else f"hace {edad:.0f} s"
     filas = [_fila_nodo(ip, n, edad) for ip, n in s.get("nodos", {}).items()]
     if not filas:
-        filas.append("<tr><td colspan='6' class='muted'>Sin nodos en la malla todavia.</td></tr>")
+        filas.append("<tr><td colspan='5' class='muted'>Sin nodos en la malla todavia.</td></tr>")
 
     leds = s.get("leds", {})
     chips = "".join(
@@ -412,8 +417,8 @@ def _panel_html(cfg: dict) -> str:
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta http-equiv="refresh" content="3">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Central SCI</title><style>{_CSS}</style></head><body>
- <h1>Central SCI — Seguridad de Combustion Industrial</h1>
+<title>NexoGas</title><style>{_CSS}</style></head><body>
+ <h1>NexoGas — Seguridad de Combustion Industrial</h1>
  <p>Malla Thread: <span class="pill">{escape(str(s.get('mesh_state','?')))}</span>
     &nbsp; Ultima actualizacion: {edad_texto}
     &nbsp; <a href="/config">Reconfigurar</a></p>
@@ -431,7 +436,7 @@ def _panel_html(cfg: dict) -> str:
 
  <h2>Nodos</h2>
  <div class="table-wrap"><table>
-  <tr><th>Nodo</th><th>IPv6</th><th>Comunicacion</th><th>Sensor</th><th>Lecturas y diagnostico</th><th>Salida logica</th></tr>
+  <tr><th>Nodo</th><th>Comunicacion</th><th>Sensor</th><th>Lecturas y diagnostico</th><th>Salida logica</th></tr>
   {''.join(filas)}
  </table></div>
  <p class="muted">ON/OFF indica lo que reporta el firmware. No confirma el movimiento
