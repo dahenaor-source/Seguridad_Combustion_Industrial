@@ -1,4 +1,4 @@
-# Documentación — Seguridad de Combustión Industrial (TunnelSafe Mesh)
+# Documentación — Seguridad de Combustión Industrial (NexoGas)
 
 **Documento consolidado del proyecto.** Reúne en un solo lugar la descripción del sistema,
 los tres nodos, la arquitectura, los requerimientos, la matriz de verificación, el estado de

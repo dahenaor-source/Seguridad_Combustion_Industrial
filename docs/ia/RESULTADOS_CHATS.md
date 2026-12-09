@@ -4,7 +4,7 @@
 
 | Bloque de interacción | Pregunta/problema planteado | Resultado de IA | Contrastación o corrección |
 |---|---|---|---|
-| Adaptación del proyecto | ¿Cómo transformar TunnelSafe Mesh de túneles a hornos/calderas? | Arquitectura BeaglePlay + ESP32-C6, escenarios CO frente a combustible, documentación requisitos | Revisar seguridad y delimitar prototipo; no activar extractor no certificado ante atmósfera inflamable |
+| Adaptación del proyecto | ¿Cómo transformar NexoGas de túneles a hornos/calderas? | Arquitectura BeaglePlay + ESP32-C6, escenarios CO frente a combustible, documentación requisitos | Revisar seguridad y delimitar prototipo; no activar extractor no certificado ante atmósfera inflamable |
 | Cableado N1 | MQ, divisor 10k+15k, relé `DC+`, `DC−`, `IN`, contactos COM/NO/NC | Guía paso a paso y uso de LED rojo/verde en vez de solenoide | Se contrastó con continuidad; no hay válvula real ni prueba energizada final |
 | Revisión regulador | «Buck» artesanal de 12 a 5 V | Identificación del componente L7805ACV y pinout IN/GND/OUT | Cambiar nombre a **regulador lineal**; medir polaridad, resistencia y disipación |
 | Diagnóstico N1 | LED rojo deja de encender al soldar; resistencias y continuidad | Repetición de mediciones y seguimiento de conexiones | R≈330–335Ω, cátodo→GND, COM–NC/NO; sigue pendiente encendido/seguridad eléctrica |

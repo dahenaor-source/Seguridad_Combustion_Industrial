@@ -1,4 +1,4 @@
-# TunnelSafe Mesh — Seguridad de Combustión Industrial
+# NexoGas — Seguridad de Combustión Industrial
 
 **Prototipo académico de Linux embebido** para monitoreo atmosférico y respuesta diferenciada en recintos con hornos y calderas a gas natural o GLP.
 

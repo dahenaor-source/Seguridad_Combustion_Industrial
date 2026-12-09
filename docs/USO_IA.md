@@ -1,6 +1,6 @@
 # Declaración explícita de uso de inteligencia artificial
 
-**Proyecto:** TunnelSafe Mesh — Seguridad de Combustión Industrial. **Corte:** 30/11/2026. Esta declaración está escrita para revisión y adopción por el equipo; confirmar los nombres de cada usuario y adjuntar las exportaciones íntegras de conversaciones antes de entregar.
+**Proyecto:** NexoGas — Seguridad de Combustión Industrial. **Corte:** 30/11/2026. Esta declaración está escrita para revisión y adopción por el equipo; confirmar los nombres de cada usuario y adjuntar las exportaciones íntegras de conversaciones antes de entregar.
 
 ## 1. Herramienta, mecanismos y propósitos
 

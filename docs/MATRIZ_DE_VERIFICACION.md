@@ -1,4 +1,4 @@
-# Matriz de verificación — Seguridad de Combustión Industrial (TunnelSafe Mesh)
+# Matriz de verificación — Seguridad de Combustión Industrial (NexoGas)
 
 **Versión documental:** 04/12/2026. **Corte:** reconciliación en `main` (extractor `local OR remota`, válvula N1 con rearme manual por web, aviso al pasillo por cierre con causa). La presente tabla incorpora ensayos **reportados** y no sustituye la firma del verificador independiente. Evidencias físicas: [integración 03/12](evidencias/INTEGRACION_NODOS_2026-12-03.md), [integración malla 04/12](evidencias/INTEGRACION_MALLA_3NODOS_2026-12-04.md), [monitor N1 04/12](evidencias/NODO1_MONITOR_SERIAL_2026-12-04.md).
 
